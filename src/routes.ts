@@ -5,6 +5,8 @@ import { categoryRoutes } from "./app/modules/category/category.route";
 import { subcategoryRoutes } from "./app/modules/subcategory/subcategory.route";
 import { brandRoutes } from "./app/modules/brand/brand.route";
 import { blogCategoryRoutes } from "./app/modules/blogCategory/blogCategory.route";
+import { blogRoutes } from "./app/modules/blog/blog.route";
+import { productRoutes } from "./app/modules/product/product.route";
 
 export const routes = Router();
 
@@ -33,6 +35,14 @@ const allRoutes = [
     path: "/blog-categories",
     route: blogCategoryRoutes,
   },
+  {
+    path: "/blogs",
+    route: blogRoutes,
+  },
+  {
+    path: "/products",
+    route: productRoutes, 
+  }
 ];
 
 allRoutes.forEach(({ path, route }) => routes.use(path, route));
