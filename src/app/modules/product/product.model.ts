@@ -1,18 +1,63 @@
 import { model, Schema } from "mongoose";
-import { IProduct, IVariant, Specification } from "./product.interface";
+import { IProduct, IVariant, IProductAttribute, IAttributeValue, Specification, TechAttributeTypes } from "./product.interface";
+
+const attributeValueSchema = new Schema<IAttributeValue>(
+  {
+    label: { type: String, required: true }, // "Space Black", "256GB"
+    value: { type: String, required: true }, // "space-black", "256gb"
+    colorCode: { type: String }, // Only for color attributes
+    images: [{ type: String }], // Only for color attributes
+    priceModifier: { type: Number, required: true, default: 0 }, // Price modifier
+    isDefault: { type: Boolean, default: false }
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
+
+const productAttributeSchema = new Schema<IProductAttribute>(
+  {
+    name: { type: String, required: true }, // "Color", "Storage"
+    type: { 
+      type: String, 
+      enum: Object.values(TechAttributeTypes),
+      required: true 
+    },
+    values: [attributeValueSchema],
+    isRequired: { type: Boolean, default: true },
+    displayOrder: { type: Number, default: 0 }
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
+
+const variantCombinationSchema = new Schema(
+  {
+    attributeName: { type: String, required: true },
+    attributeType: { 
+      type: String, 
+      enum: Object.values(TechAttributeTypes),
+      required: true 
+    },
+    attributeValue: { type: String, required: true },
+    attributeLabel: { type: String, required: true }
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
 
 const variantSchema = new Schema<IVariant>(
   {
     sku: { type: String, required: true, unique: true },
-    price: { type: Number, required: true },
-    stock: { type: Number, required: true },
-    image: { type: String, required: true },
-    colorName: { type: String, required: true },
-    colorCode: { type: String, required: true },
-    storage: { type: String },
-    region: { type: String },
-    type: { type: String },
-    network: { type: String },
+    attributeCombination: [variantCombinationSchema],
+    finalPrice: { type: Number, required: true },
+    stock: { type: Number, required: true, default: 0 },
+    isActive: { type: Boolean, default: true },
   },
   {
     versionKey: false,
@@ -40,6 +85,8 @@ const productSchema = new Schema<IProduct>(
     searchTags: [{ type: String, trim: true }],
     brand: { type: Schema.Types.ObjectId, ref: "Brand" },
     description: { type: Schema.Types.Mixed },
+    basePrice: { type: Number, required: true },
+    attributes: [productAttributeSchema],
     variants: [variantSchema],
     specifications: [specificationSchema],
     status: { type: String, enum: ["active", "inactive"], default: "active" },

@@ -1,38 +1,44 @@
 import { z } from "zod";
+import { TechAttributeTypes } from "./product.interface";
 
-const variantSchema = z.object({
-  price: z
+const attributeValueSchema = z.object({
+  label: z.string().min(1, "Attribute value label is required"),
+  value: z.string().min(1, "Attribute value is required"),
+  colorCode: z.string().optional(), // Only for color attributes
+  images: z.array(z.string()).optional(), // Only for color attributes
+  priceModifier: z
     .string()
-    .min(1, "Price is required")
+    .default("0")
     .transform((val) => {
       const num = parseFloat(val);
-      if (isNaN(num) || num <= 0) {
-        throw new Error("Price must be a valid positive number");
+      if (isNaN(num)) {
+        throw new Error("Price modifier must be a valid number");
       }
       return num;
     }),
-  stock: z
-    .string()
-    .min(1, "Stock is required")
-    .transform((val) => {
-      const num = parseInt(val);
-      if (isNaN(num) || num < 0) {
-        throw new Error("Stock must be a valid non-negative number");
-      }
-      return num;
-    }),
-  colorName: z.string().min(1, "Color name is required"),
-  colorCode: z.string().min(1, "Color code is required"),
-  storage: z.string().optional(),
-  region: z.string().optional(),
-  type: z.string().optional(),
-  network: z.string().optional(),
-  image: z.string().optional(), // Single image URL
+  isDefault: z.boolean().optional().default(false)
+});
+
+const productAttributeSchema = z.object({
+  name: z.string().min(1, "Attribute name is required"),
+  type: z.enum(Object.values(TechAttributeTypes) as [string, ...string[]]),
+  values: z.array(attributeValueSchema).min(1, "At least one attribute value is required"),
+  isRequired: z.boolean().default(true),
+  displayOrder: z.number().default(0)
 });
 
 const specificationSchema = z.object({
   key: z.string().min(1, "Specification key is required"),
   value: z.string().min(1, "Specification value is required"),
+});
+
+const manualVariantSchema = z.object({
+  attributeSelections: z.array(z.object({
+    attributeType: z.enum(Object.values(TechAttributeTypes) as [string, ...string[]]),
+    selectedValue: z.string().min(1, "Selected value is required")
+  })).min(1, "At least one attribute selection is required"),
+  customPrice: z.number().optional(),
+  stock: z.number().min(0, "Stock must be non-negative")
 });
 
 export const createProductZodSchema = z.object({
@@ -42,7 +48,18 @@ export const createProductZodSchema = z.object({
   searchTags: z.string().optional(),
   brand: z.string().optional(),
   description: z.any().optional(),
-  variants: z.array(variantSchema).min(1, "At least one variant is required"),
+  basePrice: z
+    .string()
+    .min(1, "Base price is required")
+    .transform((val) => {
+      const num = parseFloat(val);
+      if (isNaN(num) || num <= 0) {
+        throw new Error("Base price must be a valid positive number");
+      }
+      return num;
+    }),
+  attributes: z.array(productAttributeSchema).min(1, "At least one attribute is required"),
+  manualVariants: z.array(manualVariantSchema).optional(),
   specifications: z
     .array(specificationSchema)
     .min(1, "At least one specification is required"),
