@@ -7,6 +7,8 @@ import { brandRoutes } from "./app/modules/brand/brand.route";
 import { blogCategoryRoutes } from "./app/modules/blogCategory/blogCategory.route";
 import { blogRoutes } from "./app/modules/blog/blog.route";
 import { productRoutes } from "./app/modules/product/product.route";
+import { sliderRoutes } from "./app/modules/slider/slider.route";
+import { othersImageRoutes } from "./app/modules/othersImage/othersImage.route";
 
 export const routes = Router();
 
@@ -42,7 +44,15 @@ const allRoutes = [
   {
     path: "/products",
     route: productRoutes, 
-  }
+  },
+  {
+    path: "/sliders",
+    route: sliderRoutes,
+  },
+  {
+    path: "/others-images",
+    route: othersImageRoutes,
+  },
 ];
 
 allRoutes.forEach(({ path, route }) => routes.use(path, route));
