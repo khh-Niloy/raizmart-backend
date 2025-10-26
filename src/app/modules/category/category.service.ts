@@ -13,7 +13,13 @@ const createCategoryService = async (payload: Partial<ICategory>) => {
 };
 
 const getCategoriesService = async () => {
-  const categories = await Category.find().populate("subcategories");
+  const categories = await Category.find().populate({
+    path: "subcategories",
+    populate: {
+      path: "subSubcategories",
+      model: "SubSubCategory"
+    }
+  });
   return categories;
 };
 

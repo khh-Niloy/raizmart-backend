@@ -7,6 +7,7 @@ const subcategorySchema = new Schema<ISubcategory>(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true },
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
+    subSubcategories: [{ type: Schema.Types.ObjectId, ref: "SubSubCategory" }],
   },
   {
     timestamps: true,

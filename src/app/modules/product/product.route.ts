@@ -16,3 +16,16 @@ productRoutes.post(
 
 // GET /api/v1/products - Get all products
 productRoutes.get("/", productController.getProducts);
+
+// GET /api/v1/products/featured - Get featured products
+productRoutes.get("/featured", productController.getFeaturedProducts);
+
+// PATCH /api/v1/products/:id - Update product
+productRoutes.patch(
+  "/:id",
+  multerUpload.any(), // Handle any field names for variants
+  productController.updateProduct
+);
+
+// PATCH /api/v1/products/:id/featured - Toggle featured status
+productRoutes.patch("/:id/featured", productController.toggleFeatured);

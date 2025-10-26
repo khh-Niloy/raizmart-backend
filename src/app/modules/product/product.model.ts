@@ -90,6 +90,7 @@ const productSchema = new Schema<IProduct>(
     variants: [variantSchema],
     specifications: [specificationSchema],
     status: { type: String, enum: ["active", "inactive"], default: "active" },
+    isFeatured: { type: Boolean, default: false },
   },
   {
     timestamps: true,

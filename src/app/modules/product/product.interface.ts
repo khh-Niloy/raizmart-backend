@@ -78,6 +78,7 @@ export interface IProduct {
   variants: IVariant[]; // Manually created variants from attribute pool
   specifications: Specification[];
   status: "active" | "inactive";
+  isFeatured?: boolean; // Featured product flag
   createdAt: Date;
   updatedAt: Date;
 }

@@ -13,7 +13,9 @@ const createSubcategoryService = async (payload: Partial<ISubcategory>) => {
 };
 
 const getSubcategoriesService = async () => {
-  const subcategories = await Subcategory.find().populate("category");
+  const subcategories = await Subcategory.find()
+    .populate("category")
+    .populate("subSubcategories");
   return subcategories;
 };
 

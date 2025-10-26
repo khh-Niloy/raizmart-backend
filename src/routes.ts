@@ -3,12 +3,14 @@ import { userRoutes } from "./app/modules/user/user.route";
 import { authRoutes } from "./app/modules/auth/auth.route";
 import { categoryRoutes } from "./app/modules/category/category.route";
 import { subcategoryRoutes } from "./app/modules/subcategory/subcategory.route";
+import { subSubCategoryRoutes } from "./app/modules/subSubCategory/subSubCategory.route";
 import { brandRoutes } from "./app/modules/brand/brand.route";
 import { blogCategoryRoutes } from "./app/modules/blogCategory/blogCategory.route";
 import { blogRoutes } from "./app/modules/blog/blog.route";
 import { productRoutes } from "./app/modules/product/product.route";
 import { sliderRoutes } from "./app/modules/slider/slider.route";
 import { othersImageRoutes } from "./app/modules/othersImage/othersImage.route";
+import { featuredItemRoutes } from "./app/modules/featuredItem/featuredItem.route";
 
 export const routes = Router();
 
@@ -28,6 +30,10 @@ const allRoutes = [
   {
     path: "/subcategories",
     route: subcategoryRoutes,
+  },
+  {
+    path: "/sub-subcategories",
+    route: subSubCategoryRoutes,
   },
   {
     path: "/brands",
@@ -52,6 +58,10 @@ const allRoutes = [
   {
     path: "/others-images",
     route: othersImageRoutes,
+  },
+  {
+    path: "/featured-items",
+    route: featuredItemRoutes,
   },
 ];
 

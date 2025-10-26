@@ -132,7 +132,97 @@ const getProductsService = async () => {
   return products;
 };
 
+const getFeaturedProductsService = async () => {
+  const products = await Product.find({ isFeatured: true })
+    .populate("category")
+    .populate("subCategory")
+    .populate("brand")
+    .sort({ createdAt: -1 });
+  return products;
+};
+
+const updateProductService = async (
+  id: string,
+  body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
+  files?: Express.Multer.File[]
+) => {
+  const product = await Product.findById(id);
+  if (!product) {
+    throw new Error("Product not found");
+  }
+
+  // Process attributes and handle image uploads if files are provided
+  let processedAttributes = product.attributes;
+  if (files && files.length > 0) {
+    processedAttributes = processAttributeImages(body.attributes || product.attributes, files);
+  }
+
+  // Handle manual variants if provided
+  let updatedVariants = product.variants;
+  if (body.manualVariants && body.manualVariants.length > 0) {
+    const manualVariants: IVariant[] = [];
+    body.manualVariants.forEach(variantData => {
+      const variant = createVariantFromSelections(
+        body.name || product.name,
+        body.basePrice || product.basePrice,
+        processedAttributes,
+        variantData
+      );
+      manualVariants.push(variant);
+    });
+    updatedVariants = [...product.variants, ...manualVariants];
+  }
+
+  // Handle search tags
+  const searchTags = body?.searchTags ? 
+    (body.searchTags as unknown as string).split(",").map((tag: string) => tag.trim()) : 
+    product.searchTags;
+
+  // Handle ObjectId conversions
+  const brand = body?.brand ? new Types.ObjectId(body?.brand) : product.brand;
+  const category = body?.category ? new Types.ObjectId(body?.category) : product.category;
+  const subCategory = body?.subCategory ? new Types.ObjectId(body?.subCategory) : product.subCategory;
+
+  const updateData = {
+    ...body,
+    attributes: processedAttributes,
+    variants: updatedVariants,
+    searchTags: searchTags,
+    brand: brand,
+    category: category,
+    subCategory: subCategory,
+  };
+
+  // Remove manualVariants from updateData as it's not part of IProduct
+  delete (updateData as any).manualVariants;
+
+  const updatedProduct = await Product.findByIdAndUpdate(
+    id,
+    updateData,
+    { new: true, runValidators: true }
+  ).populate("category").populate("subCategory").populate("brand");
+
+  return updatedProduct;
+};
+
+const toggleFeaturedService = async (id: string, isFeatured: boolean) => {
+  const product = await Product.findByIdAndUpdate(
+    id,
+    { isFeatured },
+    { new: true, runValidators: true }
+  ).populate("category").populate("subCategory").populate("brand");
+
+  if (!product) {
+    throw new Error("Product not found");
+  }
+
+  return product;
+};
+
 export const productServices = {
   createProductService,
   getProductsService,
+  getFeaturedProductsService,
+  updateProductService,
+  toggleFeaturedService,
 };
