@@ -23,9 +23,27 @@ const getCategoriesService = async () => {
   return categories;
 };
 
+const updateCategoryService = async (id: string, payload: Partial<ICategory>) => {
+  const { name } = payload;
+  if (!name) {
+    throw new Error("name is required");
+  }
+  const slug = generateSlug(name);
+  const category = await Category.findByIdAndUpdate(
+    id,
+    { name, slug },
+    { new: true, runValidators: true }
+  );
+  if (!category) {
+    throw new Error("Category not found");
+  }
+  return category;
+};
+
 export const categoryServices = {
   createCategoryService,
   getCategoriesService,
+  updateCategoryService,
 };
 
 

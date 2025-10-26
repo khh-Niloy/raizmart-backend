@@ -6,14 +6,7 @@ export const zodValidation =
     try {
       // Handle FormData parsing for product creation
       if (req.body && typeof req.body === 'object') {
-        // Handle specifications JSON parsing
-        if (req.body.specifications && typeof req.body.specifications === 'string') {
-          try {
-            req.body.specifications = JSON.parse(req.body.specifications);
-          } catch (e) {
-            req.body.specifications = [];
-          }
-        }
+        // No need to parse JSON here since schemas handle it
       }
       
       req.body = await zodSchema.parseAsync(req.body)

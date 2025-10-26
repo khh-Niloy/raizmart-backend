@@ -5,5 +5,5 @@ export const subSubCategoryRoutes = Router();
 
 subSubCategoryRoutes.post("/", subSubCategoryController.createSubSubCategory);
 subSubCategoryRoutes.get("/", subSubCategoryController.getSubSubCategories);
-subSubCategoryRoutes.put("/:id", subSubCategoryController.updateSubSubCategory);
+subSubCategoryRoutes.patch("/:id", subSubCategoryController.updateSubSubCategory);
 subSubCategoryRoutes.delete("/:id", subSubCategoryController.deleteSubSubCategory);

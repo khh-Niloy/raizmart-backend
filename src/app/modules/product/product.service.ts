@@ -16,14 +16,12 @@ const generateSkuFromManualVariant = (productName: string, attributeSelections: 
 // Create variant from manual selections
 const createVariantFromSelections = (
   productName: string,
-  basePrice: number,
   attributes: IProductAttribute[],
   variantData: ICreateVariant
 ): IVariant => {
   const attributeCombination: any[] = [];
-  let totalPriceModifier = 0;
 
-  // Build attribute combination and calculate price
+  // Build attribute combination
   variantData.attributeSelections.forEach(selection => {
     const attribute = attributes.find(attr => attr.type === selection.attributeType);
     if (attribute) {
@@ -35,17 +33,14 @@ const createVariantFromSelections = (
           attributeValue: selectedValue.value,
           attributeLabel: selectedValue.label
         });
-        totalPriceModifier += selectedValue.priceModifier;
       }
     }
   });
 
-  const finalPrice = variantData.customPrice || (basePrice + totalPriceModifier);
-
   return {
     sku: generateSkuFromManualVariant(productName, variantData.attributeSelections),
     attributeCombination,
-    finalPrice,
+    finalPrice: variantData.price, // Use direct price from frontend
     stock: variantData.stock,
     isActive: true
   };
@@ -87,6 +82,7 @@ const createProductService = async (
   const brand = body?.brand ? new Types.ObjectId(body?.brand) : null;
   const category = body?.category ? new Types.ObjectId(body?.category) : null;
   const subCategory = body?.subCategory ? new Types.ObjectId(body?.subCategory) : null;
+  const subSubCategory = body?.subSubCategory ? new Types.ObjectId(body?.subSubCategory) : null;
 
   // Process attributes and handle image uploads
   const processedAttributes = processAttributeImages(body.attributes || [], files);
@@ -97,7 +93,6 @@ const createProductService = async (
     body.manualVariants.forEach(variantData => {
       const variant = createVariantFromSelections(
         body.name || "",
-        body.basePrice || 0,
         processedAttributes,
         variantData
       );
@@ -114,6 +109,7 @@ const createProductService = async (
     brand: brand,
     category: category,
     subCategory: subCategory,
+    subSubCategory: subSubCategory,
   };
 
   // Remove manualVariants from payload as it's not part of IProduct
@@ -164,7 +160,6 @@ const updateProductService = async (
     body.manualVariants.forEach(variantData => {
       const variant = createVariantFromSelections(
         body.name || product.name,
-        body.basePrice || product.basePrice,
         processedAttributes,
         variantData
       );

@@ -7,7 +7,6 @@ const attributeValueSchema = new Schema<IAttributeValue>(
     value: { type: String, required: true }, // "space-black", "256gb"
     colorCode: { type: String }, // Only for color attributes
     images: [{ type: String }], // Only for color attributes
-    priceModifier: { type: Number, required: true, default: 0 }, // Price modifier
     isDefault: { type: Boolean, default: false }
   },
   {
@@ -82,10 +81,10 @@ const productSchema = new Schema<IProduct>(
     slug: { type: String, required: true, unique: true, lowercase: true },
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
     subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
+    subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubcategory" },
     searchTags: [{ type: String, trim: true }],
     brand: { type: Schema.Types.ObjectId, ref: "Brand" },
     description: { type: Schema.Types.Mixed },
-    basePrice: { type: Number, required: true },
     attributes: [productAttributeSchema],
     variants: [variantSchema],
     specifications: [specificationSchema],

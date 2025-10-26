@@ -5,5 +5,6 @@ export const categoryRoutes = Router();
 
 categoryRoutes.post("/", categoryController.createCategory);
 categoryRoutes.get("/", categoryController.getCategories);
+categoryRoutes.patch("/:id", categoryController.updateCategory);
 
 

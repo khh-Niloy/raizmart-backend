@@ -6,25 +6,27 @@ const attributeValueSchema = z.object({
   value: z.string().min(1, "Attribute value is required"),
   colorCode: z.string().optional(), // Only for color attributes
   images: z.array(z.string()).optional(), // Only for color attributes
-  priceModifier: z
+  isDefault: z
     .string()
-    .default("0")
-    .transform((val) => {
-      const num = parseFloat(val);
-      if (isNaN(num)) {
-        throw new Error("Price modifier must be a valid number");
-      }
-      return num;
-    }),
-  isDefault: z.boolean().optional().default(false)
+    .transform((val) => val === "true")
+    .optional()
+    .default(false)
 });
 
 const productAttributeSchema = z.object({
   name: z.string().min(1, "Attribute name is required"),
   type: z.enum(Object.values(TechAttributeTypes) as [string, ...string[]]),
   values: z.array(attributeValueSchema).min(1, "At least one attribute value is required"),
-  isRequired: z.boolean().default(true),
-  displayOrder: z.number().default(0)
+  isRequired: z
+    .string()
+    .transform((val) => val === "true")
+    .optional()
+    .default(true),
+  displayOrder: z
+    .string()
+    .transform((val) => parseInt(val))
+    .optional()
+    .default(0)
 });
 
 const specificationSchema = z.object({
@@ -37,31 +39,58 @@ const manualVariantSchema = z.object({
     attributeType: z.enum(Object.values(TechAttributeTypes) as [string, ...string[]]),
     selectedValue: z.string().min(1, "Selected value is required")
   })).min(1, "At least one attribute selection is required"),
-  customPrice: z.number().optional(),
-  stock: z.number().min(0, "Stock must be non-negative")
+  price: z.number().min(0, "Price must be a valid positive number"),
+  stock: z.number().min(0, "Stock must be a valid non-negative number")
 });
 
 export const createProductZodSchema = z.object({
   name: z.string().min(1, "Product name is required"),
   category: z.string().min(1, "Category is required"),
   subCategory: z.string().min(1, "Subcategory is required"),
+  subSubCategory: z.string().optional(),
   searchTags: z.string().optional(),
   brand: z.string().optional(),
   description: z.any().optional(),
-  basePrice: z
-    .string()
-    .min(1, "Base price is required")
-    .transform((val) => {
-      const num = parseFloat(val);
-      if (isNaN(num) || num <= 0) {
-        throw new Error("Base price must be a valid positive number");
-      }
-      return num;
-    }),
   attributes: z.array(productAttributeSchema).min(1, "At least one attribute is required"),
-  manualVariants: z.array(manualVariantSchema).optional(),
+  manualVariants: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) {
+          throw new Error(`manualVariants must be an array, got ${typeof parsed}`);
+        }
+        
+        // Validate each variant against the schema
+        return parsed.map((variant: any, index: number) => {
+          try {
+            return manualVariantSchema.parse(variant);
+          } catch (error: any) {
+            throw new Error(`Invalid variant at index ${index}: ${error.message}`);
+          }
+        });
+      } catch (e: any) {
+        throw new Error(`Invalid manualVariants JSON format: ${e.message}`);
+      }
+    })
+    .refine((val) => Array.isArray(val) && val.length > 0, {
+      message: "At least one variant is required"
+    }),
   specifications: z
-    .array(specificationSchema)
-    .min(1, "At least one specification is required"),
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) {
+          return [];
+        }
+        return parsed.map((spec: any) => specificationSchema.parse(spec));
+      } catch (e) {
+        return [];
+      }
+    })
+    .refine((val) => Array.isArray(val) && val.length > 0, {
+      message: "At least one specification is required"
+    }),
   status: z.enum(["active", "inactive"]).optional(),
 });

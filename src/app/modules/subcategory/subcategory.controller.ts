@@ -27,9 +27,24 @@ const getSubcategories = async (_req: Request, res: Response) => {
   }
 };
 
+const updateSubcategory = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const subcategory = await subcategoryServices.updateSubcategoryService(id, req.body);
+    res.status(200).json({
+      success: true,
+      message: "Subcategory updated successfully",
+      data: subcategory,
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: (error as Error).message });
+  }
+};
+
 export const subcategoryController = {
   createSubcategory,
   getSubcategories,
+  updateSubcategory,
 };
 
 

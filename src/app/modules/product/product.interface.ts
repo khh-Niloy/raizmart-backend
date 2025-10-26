@@ -22,7 +22,6 @@ export interface IAttributeValue {
   value: string; // "space-black", "256gb", "us"
   colorCode?: string; // Only for color attributes
   images?: string[]; // Only for color attributes (multiple images per color)
-  priceModifier: number; // +100 for 512GB vs base price, 0 for base options
   isDefault?: boolean; // Mark default selection
 }
 
@@ -55,7 +54,7 @@ export interface ICreateVariant {
     attributeType: TechAttributeTypes;
     selectedValue: string; // value from attribute pool
   }[];
-  customPrice?: number; // Override calculated price if needed
+  price: number; // Direct price for this variant
   stock: number;
 }
 
@@ -70,10 +69,10 @@ export interface IProduct {
   slug: string; // for SEO & unique product URL
   category: Types.ObjectId;
   subCategory: Types.ObjectId;
+  subSubCategory?: Types.ObjectId;
   searchTags: string[];
   brand?: Types.ObjectId;
   description: any; // EditorJS JSON structure
-  basePrice: number; // Starting price before attribute modifiers
   attributes: IProductAttribute[]; // Attribute pool (Color, Storage, etc.)
   variants: IVariant[]; // Manually created variants from attribute pool
   specifications: Specification[];
