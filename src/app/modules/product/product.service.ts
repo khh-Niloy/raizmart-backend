@@ -211,6 +211,43 @@ const getProductByIdService = async (id: string) => {
   }
 };
 
+type SearchQuery = {
+  q: string;
+  page?: number | string;
+  limit?: number | string;
+  sort?: string;
+};
+
+const searchProductsService = async (query: SearchQuery) => {
+  const { q } = query;
+  const { page, limit, skip, sort } = parsePagination(query);
+
+  if (!q || !q.trim()) {
+    const err: any = new Error("q is required");
+    err.status = 400;
+    throw err;
+  }
+
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  const filter = { $or: [{ name: re }, { searchTags: re }] } as any;
+
+  const [items, total] = await Promise.all([
+    Product.find(filter)
+      .populate({ path: "category", select: "name slug" })
+      .populate({ path: "subCategory", select: "name slug" })
+      .populate({ path: "subSubCategory", select: "name slug" })
+      .populate({ path: "brand", select: "name slug" })
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Product.countDocuments(filter),
+  ]);
+
+  const meta = buildMeta(total, page, limit);
+  return { items, meta };
+};
+
 const getProductBySlugService = async (slug: string) => {
   try {
     const product = await Product.findOne({ slug })
@@ -332,6 +369,7 @@ export const productServices = {
   getProductsService,
   getFeaturedProductsService,
   getProductsBySlugsService,
+  searchProductsService,
   getProductByIdService,
   getProductBySlugService,
   updateProductService,

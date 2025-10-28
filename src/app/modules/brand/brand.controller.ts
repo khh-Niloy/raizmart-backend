@@ -14,14 +14,15 @@ const createBrand = async (req: Request, res: Response) => {
   }
 };
 
-const getBrands = async (_req: Request, res: Response) => {
+const getBrands = async (req: Request, res: Response) => {
   try {
-    const brands = await brandServices.getBrandsService();
-    res.status(200).json({
-      success: true,
-      message: "Brands fetched successfully",
-      data: brands,
+    const { brandName } = req.params;
+    const data = await brandServices.getBrandsService(brandName, {
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
     });
+    res.status(200).json({ success: true, message: "Products fetched", ...data });
   } catch (error) {
     res.status(500).json({ success: false, message: "Internal server error" });
   }

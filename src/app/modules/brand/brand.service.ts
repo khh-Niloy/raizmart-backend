@@ -1,5 +1,7 @@
 import { IBrand } from "./brand.interface";
 import { Brand } from "./brand.model";
+import { Product } from "../product/product.model";
+import { parsePagination, buildMeta } from "../../utils/pagination";
 
 const createBrandService = async (payload: Partial<IBrand>) => {
   const { name } = payload;
@@ -14,9 +16,48 @@ const createBrandService = async (payload: Partial<IBrand>) => {
   return brand;
 };
 
-const getBrandsService = async () => {
-  const brands = await Brand.find().sort({ name: 1 });
-  return brands;
+const getBrandsService = async (
+  brandName: string,
+  query?: { page?: number | string; limit?: number | string; sort?: string }
+) => {
+  const { page, limit, skip, sort } = parsePagination(query || {});
+
+  // Accept either raw brand name or slug-like form ("apple-gadgets" -> "apple gadgets")
+  const normalizedName = (brandName || "").replace(/-/g, " ").trim();
+  if (!normalizedName) {
+    const err: any = new Error("brandName is required");
+    err.status = 400;
+    throw err;
+  }
+
+  // Case-insensitive exact match on name
+  const nameRegex = new RegExp(`^${normalizedName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+  const brand = await Brand.findOne({ name: nameRegex }).lean();
+  if (!brand) {
+    const err: any = new Error("Brand not found");
+    err.status = 404;
+    throw err;
+  }
+
+  const filter: any = { brand: brand._id };
+
+  const [items, total] = await Promise.all([
+    Product.find(filter)
+      .populate({ path: "category", select: "name slug" })
+      .populate({ path: "subCategory", select: "name slug" })
+      .populate({ path: "subSubCategory", select: "name slug" })
+      .populate({ path: "brand", select: "name" })
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Product.countDocuments(filter),
+  ]);
+
+  const meta = buildMeta(total, page, limit);
+  const context = { brand: { _id: brand._id, name: brand.name } } as any;
+
+  return { items, meta, context };
 };
 
 const updateBrandService = async (id: string, payload: Partial<IBrand>) => {

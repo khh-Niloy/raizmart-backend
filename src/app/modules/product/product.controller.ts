@@ -131,11 +131,27 @@ const getProductBySlug = async (req: Request, res: Response) => {
   }
 };
 
+const searchProducts = async (req: Request, res: Response) => {
+  try {
+    const data = await productServices.searchProductsService({
+      q: req.query.q as string,
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
+    });
+    res.status(200).json({ success: true, message: "Products fetched", ...data });
+  } catch (error: any) {
+    const status = error.status || 400;
+    res.status(status).json({ success: false, message: error.message || "Failed to search products" });
+  }
+};
+
 export const productController = {
   createProduct,
   getProducts,
   getFeaturedProducts,
   getProductsBySlugs,
+  searchProducts,
   getProductBySlug,
   getProductById,
   updateProduct,

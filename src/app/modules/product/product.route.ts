@@ -23,6 +23,9 @@ productRoutes.get("/by-slugs", productController.getProductsBySlugs);
 // GET /api/v1/products/by-slug - Get single product by product slug
 productRoutes.get("/by-slug", productController.getProductBySlug);
 
+// GET /api/v1/products/search - Search products by name/tags (regex, paginated)
+productRoutes.get("/search", productController.searchProducts);
+
 // GET /api/v1/products/featured - Get featured products
 productRoutes.get("/featured", productController.getFeaturedProducts);
 
