@@ -8,6 +8,10 @@ import { generateSlug } from "../../utils/slug";
 import { Types } from "mongoose";
 import { createVariantFromSelections } from "../../utils/createVarients";
 import { processAttributeImages } from "../../utils/attributeImages";
+import { parsePagination, buildMeta } from "../../utils/pagination";
+import { Category } from "../category/category.model";
+import { Subcategory } from "../subcategory/subcategory.model";
+import { SubSubCategory } from "../subSubCategory/subSubCategory.model";
 
 
 const createProductService = async (
@@ -98,6 +102,96 @@ const getFeaturedProductsService = async () => {
   }
 };
 
+type SlugQuery = {
+  category?: string;
+  subcategory?: string;
+  subsubcategory?: string;
+  page?: number | string;
+  limit?: number | string;
+  sort?: string;
+};
+
+const getProductsBySlugsService = async (query: SlugQuery) => {
+  const { category: categorySlug, subcategory: subcategorySlug, subsubcategory: subSubCategorySlug } = query;
+
+  const { page, limit, skip, sort } = parsePagination(query);
+
+  // Resolve chain
+  let categoryId: Types.ObjectId | null = null;
+  let subcategoryId: Types.ObjectId | null = null;
+  let subSubCategoryId: Types.ObjectId | null = null;
+
+  const context: any = {};
+
+  if (categorySlug) {
+    const category = await Category.findOne({ slug: categorySlug }).lean();
+    if (!category) {
+      const err: any = new Error("Category not found");
+      err.status = 404;
+      throw err;
+    }
+    categoryId = category._id as unknown as Types.ObjectId;
+    context.category = { _id: category._id, name: category.name, slug: category.slug };
+  }
+
+  if (subcategorySlug) {
+    const subcategory = await Subcategory.findOne({ slug: subcategorySlug }).lean();
+    if (!subcategory) {
+      const err: any = new Error("Subcategory not found");
+      err.status = 404;
+      throw err;
+    }
+    if (categoryId && String(subcategory.category) !== String(categoryId)) {
+      const err: any = new Error("Subcategory does not belong to category");
+      err.status = 400;
+      throw err;
+    }
+    subcategoryId = subcategory._id as unknown as Types.ObjectId;
+    if (!categoryId) categoryId = subcategory.category as unknown as Types.ObjectId;
+    context.subcategory = { _id: subcategory._id, name: subcategory.name, slug: subcategory.slug };
+  }
+
+  if (subSubCategorySlug) {
+    const subSubCategory = await SubSubCategory.findOne({ slug: subSubCategorySlug }).lean();
+    if (!subSubCategory) {
+      const err: any = new Error("SubSubCategory not found");
+      err.status = 404;
+      throw err;
+    }
+    if (subcategoryId && String(subSubCategory.subcategory) !== String(subcategoryId)) {
+      const err: any = new Error("SubSubCategory does not belong to subcategory");
+      err.status = 400;
+      throw err;
+    }
+    subSubCategoryId = subSubCategory._id as unknown as Types.ObjectId;
+    if (!subcategoryId) subcategoryId = subSubCategory.subcategory as unknown as Types.ObjectId;
+    context.subSubCategory = { _id: subSubCategory._id, name: subSubCategory.name, slug: subSubCategory.slug };
+  }
+
+  // Build product filter by specificity
+  const filter: any = {};
+  if (categoryId) filter.category = categoryId;
+  if (subcategoryId) filter.subCategory = subcategoryId;
+  if (subSubCategoryId) filter.subSubCategory = subSubCategoryId;
+
+  const [items, total] = await Promise.all([
+    Product.find(filter)
+      .populate({ path: "category", select: "name slug" })
+      .populate({ path: "subCategory", select: "name slug" })
+      .populate({ path: "subSubCategory", select: "name slug" })
+      .populate({ path: "brand", select: "name slug" })
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Product.countDocuments(filter),
+  ]);
+
+  const meta = buildMeta(total, page, limit);
+
+  return { items, meta, context };
+};
+
 const getProductByIdService = async (id: string) => {
   try {
     const product = await Product.findById(id)
@@ -113,6 +207,27 @@ const getProductByIdService = async (id: string) => {
     return product;
   } catch (error) {
     console.error("Error in getProductByIdService:", error);
+    throw error;
+  }
+};
+
+const getProductBySlugService = async (slug: string) => {
+  try {
+    const product = await Product.findOne({ slug })
+      .populate({ path: "category" })
+      .populate({ path: "subCategory" })
+      .populate({ path: "subSubCategory" })
+      .populate({ path: "brand" });
+
+    if (!product) {
+      const err: any = new Error("Product not found");
+      err.status = 404;
+      throw err;
+    }
+
+    return product;
+  } catch (error) {
+    console.error("Error in getProductBySlugService:", error);
     throw error;
   }
 };
@@ -216,7 +331,9 @@ export const productServices = {
   createProductService,
   getProductsService,
   getFeaturedProductsService,
+  getProductsBySlugsService,
   getProductByIdService,
+  getProductBySlugService,
   updateProductService,
   toggleFeaturedService,
 };

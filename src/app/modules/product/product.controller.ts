@@ -100,10 +100,43 @@ const toggleFeatured = async (req: Request, res: Response) => {
   }
 };
 
+const getProductsBySlugs = async (req: Request, res: Response) => {
+  try {
+    const data = await productServices.getProductsBySlugsService({
+      category: req.query.category as string | undefined,
+      subcategory: req.query.subcategory as string | undefined,
+      subsubcategory: req.query.subsubcategory as string | undefined,
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
+    });
+    res.status(200).json({ success: true, message: "Products fetched", ...data });
+  } catch (error: any) {
+    const status = error.status || 400;
+    res.status(status).json({ success: false, message: error.message || "Failed to fetch products" });
+  }
+};
+
+const getProductBySlug = async (req: Request, res: Response) => {
+  try {
+    const { slug } = req.query as { slug?: string };
+    if (!slug) {
+      return res.status(400).json({ success: false, message: "slug is required" });
+    }
+    const product = await productServices.getProductBySlugService(slug);
+    res.status(200).json({ success: true, message: "Product fetched", data: product });
+  } catch (error: any) {
+    const status = error.status || 404;
+    res.status(status).json({ success: false, message: error.message || "Product not found" });
+  }
+};
+
 export const productController = {
   createProduct,
   getProducts,
   getFeaturedProducts,
+  getProductsBySlugs,
+  getProductBySlug,
   getProductById,
   updateProduct,
   toggleFeatured,

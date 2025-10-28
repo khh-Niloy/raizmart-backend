@@ -17,6 +17,12 @@ productRoutes.post(
 // GET /api/v1/products - Get all products
 productRoutes.get("/", productController.getProducts);
 
+// GET /api/v1/products/by-slugs - Get products by category/subcategory/subSubCategory slugs (paginated)
+productRoutes.get("/by-slugs", productController.getProductsBySlugs);
+
+// GET /api/v1/products/by-slug - Get single product by product slug
+productRoutes.get("/by-slug", productController.getProductBySlug);
+
 // GET /api/v1/products/featured - Get featured products
 productRoutes.get("/featured", productController.getFeaturedProducts);
 

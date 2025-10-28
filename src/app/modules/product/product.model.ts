@@ -97,4 +97,9 @@ const productSchema = new Schema<IProduct>(
   }
 );
 
+// Indexes for category filtering
+productSchema.index({ category: 1 });
+productSchema.index({ category: 1, subCategory: 1 });
+productSchema.index({ category: 1, subCategory: 1, subSubCategory: 1 });
+
 export const Product = model<IProduct>("Product", productSchema);
