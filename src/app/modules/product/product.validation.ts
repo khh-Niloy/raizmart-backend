@@ -1,0 +1,96 @@
+import { z } from "zod";
+import { TechAttributeTypes } from "./product.interface";
+
+const attributeValueSchema = z.object({
+  label: z.string().min(1, "Attribute value label is required"),
+  value: z.string().min(1, "Attribute value is required"),
+  colorCode: z.string().optional(), // Only for color attributes
+  images: z.array(z.string()).optional(), // Only for color attributes
+  isDefault: z
+    .string()
+    .transform((val) => val === "true")
+    .optional()
+    .default(false)
+});
+
+const productAttributeSchema = z.object({
+  name: z.string().min(1, "Attribute name is required"),
+  type: z.enum(Object.values(TechAttributeTypes) as [string, ...string[]]),
+  values: z.array(attributeValueSchema).min(1, "At least one attribute value is required"),
+  isRequired: z
+    .string()
+    .transform((val) => val === "true")
+    .optional()
+    .default(true),
+  displayOrder: z
+    .string()
+    .transform((val) => parseInt(val))
+    .optional()
+    .default(0)
+});
+
+const specificationSchema = z.object({
+  key: z.string().min(1, "Specification key is required"),
+  value: z.string().min(1, "Specification value is required"),
+});
+
+const manualVariantSchema = z.object({
+  attributeSelections: z.array(z.object({
+    attributeType: z.enum(Object.values(TechAttributeTypes) as [string, ...string[]]),
+    selectedValue: z.string().min(1, "Selected value is required")
+  })).min(1, "At least one attribute selection is required"),
+  price: z.number().min(0, "Price must be a valid positive number"),
+  stock: z.number().min(0, "Stock must be a valid non-negative number")
+});
+
+export const createProductZodSchema = z.object({
+  name: z.string().min(1, "Product name is required"),
+  category: z.string().min(1, "Category is required"),
+  subCategory: z.string().min(1, "Subcategory is required"),
+  subSubCategory: z.string().optional(),
+  searchTags: z.string().optional(),
+  brand: z.string().optional(),
+  description: z.any().optional(),
+  attributes: z.array(productAttributeSchema).min(1, "At least one attribute is required"),
+  manualVariants: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) {
+          throw new Error(`manualVariants must be an array, got ${typeof parsed}`);
+        }
+        
+        // Validate each variant against the schema
+        return parsed.map((variant: any, index: number) => {
+          try {
+            return manualVariantSchema.parse(variant);
+          } catch (error: any) {
+            throw new Error(`Invalid variant at index ${index}: ${error.message}`);
+          }
+        });
+      } catch (e: any) {
+        throw new Error(`Invalid manualVariants JSON format: ${e.message}`);
+      }
+    })
+    .refine((val) => Array.isArray(val) && val.length > 0, {
+      message: "At least one variant is required"
+    }),
+  specifications: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) {
+          return [];
+        }
+        return parsed.map((spec: any) => specificationSchema.parse(spec));
+      } catch (e) {
+        return [];
+      }
+    })
+    .refine((val) => Array.isArray(val) && val.length > 0, {
+      message: "At least one specification is required"
+    }),
+  status: z.enum(["active", "inactive"]).optional(),
+});

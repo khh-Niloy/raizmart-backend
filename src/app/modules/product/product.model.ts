@@ -1,0 +1,107 @@
+import { model, Schema } from "mongoose";
+import { IProduct, IVariant, IProductAttribute, IAttributeValue, Specification, TechAttributeTypes } from "./product.interface";
+
+const attributeValueSchema = new Schema<IAttributeValue>(
+  {
+    label: { type: String, required: true }, // "Space Black", "256GB"
+    value: { type: String, required: true }, // "space-black", "256gb"
+    colorCode: { type: String }, // Only for color attributes
+    images: [{ type: String }], // Only for color attributes
+    isDefault: { type: Boolean, default: false }
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
+
+const productAttributeSchema = new Schema<IProductAttribute>(
+  {
+    name: { type: String, required: true }, // "Color", "Storage"
+    type: { 
+      type: String, 
+      enum: Object.values(TechAttributeTypes),
+      required: true 
+    },
+    values: [attributeValueSchema],
+    isRequired: { type: Boolean, default: true },
+    displayOrder: { type: Number, default: 0 }
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
+
+const variantCombinationSchema = new Schema(
+  {
+    attributeName: { type: String, required: true },
+    attributeType: { 
+      type: String, 
+      enum: Object.values(TechAttributeTypes),
+      required: true 
+    },
+    attributeValue: { type: String, required: true },
+    attributeLabel: { type: String, required: true }
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
+
+const variantSchema = new Schema<IVariant>(
+  {
+    sku: { type: String, required: true, unique: true },
+    attributeCombination: [variantCombinationSchema],
+    finalPrice: { type: Number, required: true },
+    stock: { type: Number, required: true, default: 0 },
+    isActive: { type: Boolean, default: true },
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
+
+const specificationSchema = new Schema<Specification>(
+  {
+    key: { type: String, required: true },
+    value: { type: String, required: true },
+  },
+  {
+    versionKey: false,
+    _id: false,
+  }
+);
+
+const productSchema = new Schema<IProduct>(
+  {
+    name: { type: String, required: true },
+    slug: { type: String, required: true, unique: true, lowercase: true },
+    category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
+    subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
+    subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
+    searchTags: [{ type: String, trim: true }],
+    brand: { type: Schema.Types.ObjectId, ref: "Brand" },
+    description: { type: Schema.Types.Mixed },
+    attributes: [productAttributeSchema],
+    variants: [variantSchema],
+    specifications: [specificationSchema],
+    status: { type: String, enum: ["active", "inactive"], default: "active" },
+    isFeatured: { type: Boolean, default: false },
+  },
+  {
+    timestamps: true,
+    versionKey: false,
+  }
+);
+
+// Indexes for category filtering
+productSchema.index({ category: 1 });
+productSchema.index({ category: 1, subCategory: 1 });
+productSchema.index({ category: 1, subCategory: 1, subSubCategory: 1 });
+productSchema.index({ brand: 1 });
+productSchema.index({ name: 1 });
+
+export const Product = model<IProduct>("Product", productSchema);

@@ -1,0 +1,29 @@
+import { model, Schema } from "mongoose";
+import { ISubcategory } from "./subcategory.interface";
+import { Category } from "../category/category.model";
+
+const subcategorySchema = new Schema<ISubcategory>(
+  {
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, unique: true, lowercase: true },
+    category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
+    subSubcategories: [{ type: Schema.Types.ObjectId, ref: "SubSubCategory" }],
+  },
+  {
+    timestamps: true,
+    versionKey: false,
+  }
+);
+
+// Keep parent Category.subcategories in sync when a Subcategory is created
+subcategorySchema.post("save", async function (doc) {
+  await Category.updateOne(
+    { _id: doc.category },
+    { $addToSet: { subcategories: doc._id } }
+  );
+});
+
+export const Subcategory = model<ISubcategory>(
+  "Subcategory",
+  subcategorySchema
+);
