@@ -1,73 +1,14 @@
-import { IProduct, IVariant, IProductAttribute, ICreateVariant, TechAttributeTypes } from "./product.interface";
+import {
+  IProduct,
+  IVariant,
+  ICreateVariant,
+} from "./product.interface";
 import { Product } from "./product.model";
 import { generateSlug } from "../../utils/slug";
 import { Types } from "mongoose";
+import { createVariantFromSelections } from "../../utils/createVarients";
+import { processAttributeImages } from "../../utils/attributeImages";
 
-// Generate SKU for manual variants
-const generateSkuFromManualVariant = (productName: string, attributeSelections: any[]): string => {
-  const namePrefix = productName.substring(0, 3).toUpperCase();
-  const attributeValues = attributeSelections.map(attr => 
-    attr.selectedValue.substring(0, 3).toUpperCase()
-  ).join("-");
-  
-  return `${namePrefix}-${attributeValues}-${Date.now().toString().slice(-4)}`;
-};
-
-// Create variant from manual selections
-const createVariantFromSelections = (
-  productName: string,
-  attributes: IProductAttribute[],
-  variantData: ICreateVariant
-): IVariant => {
-  const attributeCombination: any[] = [];
-
-  // Build attribute combination
-  variantData.attributeSelections.forEach(selection => {
-    const attribute = attributes.find(attr => attr.type === selection.attributeType);
-    if (attribute) {
-      const selectedValue = attribute.values.find(val => val.value === selection.selectedValue);
-      if (selectedValue) {
-        attributeCombination.push({
-          attributeName: attribute.name,
-          attributeType: attribute.type,
-          attributeValue: selectedValue.value,
-          attributeLabel: selectedValue.label
-        });
-      }
-    }
-  });
-
-  return {
-    sku: generateSkuFromManualVariant(productName, variantData.attributeSelections),
-    attributeCombination,
-    finalPrice: variantData.price, // Use direct price from frontend
-    stock: variantData.stock,
-    isActive: true
-  };
-};
-
-// Process uploaded images and organize by color attributes
-const processAttributeImages = (attributes: IProductAttribute[], files: Express.Multer.File[]) => {
-  return attributes.map(attribute => {
-    if (attribute.type === TechAttributeTypes.COLOR) {
-      return {
-        ...attribute,
-        values: attribute.values.map((value, valueIndex) => {
-          // Find images for this color value
-          const colorImages = files.filter(file => 
-            file.fieldname.includes(`attributes[${attributes.indexOf(attribute)}][values][${valueIndex}][images]`)
-          ).map(file => file.path); // Cloudinary URLs
-
-          return {
-            ...value,
-            images: colorImages.length > 0 ? colorImages : value.images || []
-          };
-        })
-      };
-    }
-    return attribute;
-  });
-};
 
 const createProductService = async (
   body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
@@ -75,22 +16,31 @@ const createProductService = async (
 ) => {
   const slug = generateSlug(body?.name || "");
 
-  const searchTags = body?.searchTags ? 
-    (body.searchTags as unknown as string).split(",").map((tag: string) => tag.trim()) : 
-    [];
+  const searchTags = body?.searchTags
+    ? (body.searchTags as unknown as string)
+        .split(",")
+        .map((tag: string) => tag.trim())
+    : [];
 
   const brand = body?.brand ? new Types.ObjectId(body?.brand) : null;
   const category = body?.category ? new Types.ObjectId(body?.category) : null;
-  const subCategory = body?.subCategory ? new Types.ObjectId(body?.subCategory) : null;
-  const subSubCategory = body?.subSubCategory ? new Types.ObjectId(body?.subSubCategory) : null;
+  const subCategory = body?.subCategory
+    ? new Types.ObjectId(body?.subCategory)
+    : null;
+  const subSubCategory = body?.subSubCategory
+    ? new Types.ObjectId(body?.subSubCategory)
+    : null;
 
   // Process attributes and handle image uploads
-  const processedAttributes = processAttributeImages(body.attributes || [], files);
+  const processedAttributes = processAttributeImages(
+    body.attributes || [],
+    files
+  );
 
   // Create variants manually from provided selections
   const manualVariants: IVariant[] = [];
   if (body.manualVariants && body.manualVariants.length > 0) {
-    body.manualVariants.forEach(variantData => {
+    body.manualVariants.forEach((variantData) => {
       const variant = createVariantFromSelections(
         body.name || "",
         processedAttributes,
@@ -120,21 +70,51 @@ const createProductService = async (
 };
 
 const getProductsService = async () => {
-  const products = await Product.find()
-    .populate("category")
-    .populate("subCategory")
-    .populate("brand")
-    .sort({ createdAt: -1 });
-  return products;
+  try {
+    const products = await Product.find()
+      .populate("category")
+      .populate("subCategory")
+      .populate("brand")
+      .sort({ createdAt: -1 });
+
+    return products;
+  } catch (error) {
+    console.error("Error in getProductsService:", error);
+    throw error;
+  }
 };
 
 const getFeaturedProductsService = async () => {
-  const products = await Product.find({ isFeatured: true })
-    .populate("category")
-    .populate("subCategory")
-    .populate("brand")
-    .sort({ createdAt: -1 });
-  return products;
+  try {
+    const products = await Product.find({ isFeatured: true })
+      .populate("category")
+      .populate("subCategory")
+      .populate("brand")
+      .sort({ createdAt: -1 });
+    return products;
+  } catch (error) {
+    console.error("Error in getFeaturedProductsService:", error);
+    throw error;
+  }
+};
+
+const getProductByIdService = async (id: string) => {
+  try {
+    const product = await Product.findById(id)
+      .populate("category")
+      .populate("subCategory")
+      .populate("subSubCategory")
+      .populate("brand");
+
+    if (!product) {
+      throw new Error("Product not found");
+    }
+
+    return product;
+  } catch (error) {
+    console.error("Error in getProductByIdService:", error);
+    throw error;
+  }
 };
 
 const updateProductService = async (
@@ -150,14 +130,17 @@ const updateProductService = async (
   // Process attributes and handle image uploads if files are provided
   let processedAttributes = product.attributes;
   if (files && files.length > 0) {
-    processedAttributes = processAttributeImages(body.attributes || product.attributes, files);
+    processedAttributes = processAttributeImages(
+      body.attributes || product.attributes,
+      files
+    );
   }
 
   // Handle manual variants if provided
   let updatedVariants = product.variants;
   if (body.manualVariants && body.manualVariants.length > 0) {
     const manualVariants: IVariant[] = [];
-    body.manualVariants.forEach(variantData => {
+    body.manualVariants.forEach((variantData) => {
       const variant = createVariantFromSelections(
         body.name || product.name,
         processedAttributes,
@@ -169,14 +152,23 @@ const updateProductService = async (
   }
 
   // Handle search tags
-  const searchTags = body?.searchTags ? 
-    (body.searchTags as unknown as string).split(",").map((tag: string) => tag.trim()) : 
-    product.searchTags;
+  const searchTags = body?.searchTags
+    ? (body.searchTags as unknown as string)
+        .split(",")
+        .map((tag: string) => tag.trim())
+    : product.searchTags;
 
   // Handle ObjectId conversions
   const brand = body?.brand ? new Types.ObjectId(body?.brand) : product.brand;
-  const category = body?.category ? new Types.ObjectId(body?.category) : product.category;
-  const subCategory = body?.subCategory ? new Types.ObjectId(body?.subCategory) : product.subCategory;
+  const category = body?.category
+    ? new Types.ObjectId(body?.category)
+    : product.category;
+  const subCategory = body?.subCategory
+    ? new Types.ObjectId(body?.subCategory)
+    : product.subCategory;
+  const subSubCategory = body?.subSubCategory
+    ? new Types.ObjectId(body?.subSubCategory)
+    : product.subSubCategory;
 
   const updateData = {
     ...body,
@@ -186,16 +178,19 @@ const updateProductService = async (
     brand: brand,
     category: category,
     subCategory: subCategory,
+    subSubCategory: subSubCategory,
   };
 
   // Remove manualVariants from updateData as it's not part of IProduct
   delete (updateData as any).manualVariants;
 
-  const updatedProduct = await Product.findByIdAndUpdate(
-    id,
-    updateData,
-    { new: true, runValidators: true }
-  ).populate("category").populate("subCategory").populate("brand");
+  const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
+    new: true,
+    runValidators: true,
+  })
+    .populate("category")
+    .populate("subCategory")
+    .populate("brand");
 
   return updatedProduct;
 };
@@ -205,7 +200,10 @@ const toggleFeaturedService = async (id: string, isFeatured: boolean) => {
     id,
     { isFeatured },
     { new: true, runValidators: true }
-  ).populate("category").populate("subCategory").populate("brand");
+  )
+    .populate("category")
+    .populate("subCategory")
+    .populate("brand");
 
   if (!product) {
     throw new Error("Product not found");
@@ -218,6 +216,7 @@ export const productServices = {
   createProductService,
   getProductsService,
   getFeaturedProductsService,
+  getProductByIdService,
   updateProductService,
   toggleFeaturedService,
 };

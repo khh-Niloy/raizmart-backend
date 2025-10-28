@@ -81,7 +81,7 @@ const productSchema = new Schema<IProduct>(
     slug: { type: String, required: true, unique: true, lowercase: true },
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
     subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
-    subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubcategory" },
+    subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
     searchTags: [{ type: String, trim: true }],
     brand: { type: Schema.Types.ObjectId, ref: "Brand" },
     description: { type: Schema.Types.Mixed },

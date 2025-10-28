@@ -43,6 +43,23 @@ const getFeaturedProducts = async (_req: Request, res: Response) => {
   }
 };
 
+const getProductById = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const product = await productServices.getProductByIdService(id);
+    res.status(200).json({
+      success: true,
+      message: "Product fetched successfully",
+      data: product,
+    });
+  } catch (error: any) {
+    res.status(404).json({
+      success: false,
+      message: error.message || "Product not found",
+    });
+  }
+};
+
 const updateProduct = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
@@ -87,6 +104,7 @@ export const productController = {
   createProduct,
   getProducts,
   getFeaturedProducts,
+  getProductById,
   updateProduct,
   toggleFeatured,
 };
