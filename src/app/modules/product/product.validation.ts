@@ -48,6 +48,28 @@ export const createProductZodSchema = z.object({
   category: z.string().min(1, "Category is required"),
   subCategory: z.string().min(1, "Subcategory is required"),
   subSubCategory: z.string().optional(),
+  // Optional: JSON string of array of { category, subCategory, subSubCategory? }
+  categoryAssignments: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((item: any, index: number) => {
+          if (!item?.category || !item?.subCategory) {
+            throw new Error(`categoryAssignments[${index}] missing category or subCategory`);
+          }
+          return {
+            category: String(item.category),
+            subCategory: String(item.subCategory),
+            subSubCategory: item?.subSubCategory ? String(item.subSubCategory) : undefined,
+          };
+        });
+      } catch (e: any) {
+        return [];
+      }
+    })
+    .optional(),
   searchTags: z.string().optional(),
   brand: z.string().optional(),
   description: z.any().optional(),

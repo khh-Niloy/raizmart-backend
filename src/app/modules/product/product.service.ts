@@ -1,8 +1,4 @@
-import {
-  IProduct,
-  IVariant,
-  ICreateVariant,
-} from "./product.interface";
+import { IProduct, IVariant, ICreateVariant } from "./product.interface";
 import { Product } from "./product.model";
 import { generateSlug } from "../../utils/slug";
 import { Types } from "mongoose";
@@ -12,7 +8,6 @@ import { parsePagination, buildMeta } from "../../utils/pagination";
 import { Category } from "../category/category.model";
 import { Subcategory } from "../subcategory/subcategory.model";
 import { SubSubCategory } from "../subSubCategory/subSubCategory.model";
-
 
 const createProductService = async (
   body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
@@ -27,13 +22,46 @@ const createProductService = async (
     : [];
 
   const brand = body?.brand ? new Types.ObjectId(body?.brand) : null;
-  const category = body?.category ? new Types.ObjectId(body?.category) : null;
-  const subCategory = body?.subCategory
+  let category = body?.category ? new Types.ObjectId(body?.category) : null;
+  let subCategory = body?.subCategory
     ? new Types.ObjectId(body?.subCategory)
     : null;
-  const subSubCategory = body?.subSubCategory
+  let subSubCategory = body?.subSubCategory
     ? new Types.ObjectId(body?.subSubCategory)
     : null;
+
+  // Optional: support multiple category mappings
+  let categoryAssignments:
+    | {
+        category: Types.ObjectId;
+        subCategory: Types.ObjectId;
+        subSubCategory?: Types.ObjectId;
+      }[]
+    | undefined;
+  const incomingAssignments = (body as any)?.categoryAssignments as
+    | any[]
+    | undefined;
+  if (
+    incomingAssignments &&
+    Array.isArray(incomingAssignments) &&
+    incomingAssignments.length > 0
+  ) {
+    categoryAssignments = incomingAssignments.map((m) => ({
+      category: new Types.ObjectId(m.category),
+      subCategory: new Types.ObjectId(m.subCategory),
+      subSubCategory: m?.subSubCategory
+        ? new Types.ObjectId(m.subSubCategory)
+        : undefined,
+    }));
+
+    // Derive primary category fields from first mapping if not explicitly provided
+    if (!category && categoryAssignments[0]?.category)
+      category = categoryAssignments[0].category;
+    if (!subCategory && categoryAssignments[0]?.subCategory)
+      subCategory = categoryAssignments[0].subCategory;
+    if (!subSubCategory && categoryAssignments[0]?.subSubCategory)
+      subSubCategory = categoryAssignments[0].subSubCategory;
+  }
 
   // Process attributes and handle image uploads
   const processedAttributes = processAttributeImages(
@@ -64,6 +92,7 @@ const createProductService = async (
     category: category,
     subCategory: subCategory,
     subSubCategory: subSubCategory,
+    categoryAssignments,
   };
 
   // Remove manualVariants from payload as it's not part of IProduct
@@ -112,7 +141,11 @@ type SlugQuery = {
 };
 
 const getProductsBySlugsService = async (query: SlugQuery) => {
-  const { category: categorySlug, subcategory: subcategorySlug, subsubcategory: subSubCategorySlug } = query;
+  const {
+    category: categorySlug,
+    subcategory: subcategorySlug,
+    subsubcategory: subSubCategorySlug,
+  } = query;
 
   const { page, limit, skip, sort } = parsePagination(query);
 
@@ -131,48 +164,85 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
       throw err;
     }
     categoryId = category._id as unknown as Types.ObjectId;
-    context.category = { _id: category._id, name: category.name, slug: category.slug };
+    context.category = {
+      _id: category._id,
+      name: category.name,
+      slug: category.slug,
+    };
   }
 
   if (subcategorySlug) {
-    const subcategory = await Subcategory.findOne({ slug: subcategorySlug }).lean();
+    // Resolve subcategory; if categoryId is known, scope by it to disambiguate same slug under different categories
+    const subcategory = await Subcategory.findOne(
+      categoryId
+        ? { slug: subcategorySlug, category: categoryId }
+        : { slug: subcategorySlug }
+    ).lean();
     if (!subcategory) {
       const err: any = new Error("Subcategory not found");
       err.status = 404;
       throw err;
     }
-    if (categoryId && String(subcategory.category) !== String(categoryId)) {
-      const err: any = new Error("Subcategory does not belong to category");
-      err.status = 400;
-      throw err;
-    }
+    // If provided category slug doesn't own this subcategory, don't throw.
+    // We still allow matching through categoryAssignments later.
     subcategoryId = subcategory._id as unknown as Types.ObjectId;
-    if (!categoryId) categoryId = subcategory.category as unknown as Types.ObjectId;
-    context.subcategory = { _id: subcategory._id, name: subcategory.name, slug: subcategory.slug };
+    if (!categoryId)
+      categoryId = subcategory.category as unknown as Types.ObjectId;
+    context.subcategory = {
+      _id: subcategory._id,
+      name: subcategory.name,
+      slug: subcategory.slug,
+    };
   }
 
   if (subSubCategorySlug) {
-    const subSubCategory = await SubSubCategory.findOne({ slug: subSubCategorySlug }).lean();
+    // Resolve sub-subcategory; if subcategoryId is known, scope by it to disambiguate
+    const subSubCategory = await SubSubCategory.findOne(
+      subcategoryId
+        ? { slug: subSubCategorySlug, subcategory: subcategoryId }
+        : { slug: subSubCategorySlug }
+    ).lean();
     if (!subSubCategory) {
       const err: any = new Error("SubSubCategory not found");
       err.status = 404;
       throw err;
     }
-    if (subcategoryId && String(subSubCategory.subcategory) !== String(subcategoryId)) {
-      const err: any = new Error("SubSubCategory does not belong to subcategory");
-      err.status = 400;
-      throw err;
-    }
+    // Similarly, don't throw on hierarchy mismatch; assignments filter can still match.
     subSubCategoryId = subSubCategory._id as unknown as Types.ObjectId;
-    if (!subcategoryId) subcategoryId = subSubCategory.subcategory as unknown as Types.ObjectId;
-    context.subSubCategory = { _id: subSubCategory._id, name: subSubCategory.name, slug: subSubCategory.slug };
+    if (!subcategoryId)
+      subcategoryId = subSubCategory.subcategory as unknown as Types.ObjectId;
+    context.subSubCategory = {
+      _id: subSubCategory._id,
+      name: subSubCategory.name,
+      slug: subSubCategory.slug,
+    };
   }
 
-  // Build product filter by specificity
+  // Build product filter by specificity across primary fields OR categoryAssignments
   const filter: any = {};
-  if (categoryId) filter.category = categoryId;
-  if (subcategoryId) filter.subCategory = subcategoryId;
-  if (subSubCategoryId) filter.subSubCategory = subSubCategoryId;
+  const or: any[] = [];
+
+  if (categoryId || subcategoryId || subSubCategoryId) {
+    // Primary path
+    const primary: any = {};
+    if (categoryId) primary.category = categoryId;
+    if (subcategoryId) primary.subCategory = subcategoryId;
+    if (subSubCategoryId) primary.subSubCategory = subSubCategoryId;
+    or.push(primary);
+
+    // categoryAssignments path
+    const mapped: any = {};
+    if (categoryId) mapped["categoryAssignments.category"] = categoryId;
+    if (subcategoryId)
+      mapped["categoryAssignments.subCategory"] = subcategoryId;
+    if (subSubCategoryId)
+      mapped["categoryAssignments.subSubCategory"] = subSubCategoryId;
+    or.push(mapped);
+  }
+
+  if (or.length > 0) {
+    filter.$or = or;
+  }
 
   const [items, total] = await Promise.all([
     Product.find(filter)
@@ -312,15 +382,41 @@ const updateProductService = async (
 
   // Handle ObjectId conversions
   const brand = body?.brand ? new Types.ObjectId(body?.brand) : product.brand;
-  const category = body?.category
+  let category = body?.category
     ? new Types.ObjectId(body?.category)
     : product.category;
-  const subCategory = body?.subCategory
+  let subCategory = body?.subCategory
     ? new Types.ObjectId(body?.subCategory)
     : product.subCategory;
-  const subSubCategory = body?.subSubCategory
+  let subSubCategory = body?.subSubCategory
     ? new Types.ObjectId(body?.subSubCategory)
     : product.subSubCategory;
+
+  // Handle categoryAssignments if provided
+  let categoryAssignments:
+    | {
+        category: Types.ObjectId;
+        subCategory: Types.ObjectId;
+        subSubCategory?: Types.ObjectId;
+      }[]
+    | undefined = product.categoryAssignments as any;
+  const incomingAssignments = (body as any)?.categoryAssignments as
+    | any[]
+    | undefined;
+  if (incomingAssignments && Array.isArray(incomingAssignments)) {
+    categoryAssignments = incomingAssignments.map((m) => ({
+      category: new Types.ObjectId(m.category),
+      subCategory: new Types.ObjectId(m.subCategory),
+      subSubCategory: m?.subSubCategory
+        ? new Types.ObjectId(m.subSubCategory)
+        : undefined,
+    }));
+    if (categoryAssignments.length > 0) {
+      category = category || categoryAssignments[0].category;
+      subCategory = subCategory || categoryAssignments[0].subCategory;
+      subSubCategory = subSubCategory || categoryAssignments[0].subSubCategory;
+    }
+  }
 
   const updateData = {
     ...body,
@@ -331,6 +427,7 @@ const updateProductService = async (
     category: category,
     subCategory: subCategory,
     subSubCategory: subSubCategory,
+    categoryAssignments,
   };
 
   // Remove manualVariants from updateData as it's not part of IProduct

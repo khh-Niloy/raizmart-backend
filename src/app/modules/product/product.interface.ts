@@ -71,6 +71,12 @@ export interface IProduct {
   category: Types.ObjectId;
   subCategory: Types.ObjectId;
   subSubCategory?: Types.ObjectId;
+  // Optional: allow multiple category/subcategory associations
+  categoryAssignments?: {
+    category: Types.ObjectId;
+    subCategory: Types.ObjectId;
+    subSubCategory?: Types.ObjectId;
+  }[];
   searchTags: string[];
   brand?: Types.ObjectId;
   description: any; // EditorJS JSON structure

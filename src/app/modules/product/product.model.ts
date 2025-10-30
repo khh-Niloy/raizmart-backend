@@ -82,6 +82,17 @@ const productSchema = new Schema<IProduct>(
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
     subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
     subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
+    // Optional: additional category/subcategory associations
+    categoryAssignments: [
+      new Schema(
+        {
+          category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
+          subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
+          subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
+        },
+        { _id: false, versionKey: false }
+      ),
+    ],
     searchTags: [{ type: String, trim: true }],
     brand: { type: Schema.Types.ObjectId, ref: "Brand" },
     description: { type: Schema.Types.Mixed },
@@ -101,6 +112,10 @@ const productSchema = new Schema<IProduct>(
 productSchema.index({ category: 1 });
 productSchema.index({ category: 1, subCategory: 1 });
 productSchema.index({ category: 1, subCategory: 1, subSubCategory: 1 });
+// Indexes to support queries on categoryAssignments
+productSchema.index({ "categoryAssignments.category": 1 });
+productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1 });
+productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1, "categoryAssignments.subSubCategory": 1 });
 productSchema.index({ brand: 1 });
 productSchema.index({ name: 1 });
 
