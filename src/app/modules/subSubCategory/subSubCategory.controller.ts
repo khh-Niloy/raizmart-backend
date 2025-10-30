@@ -1,9 +1,15 @@
 import { Request, Response } from "express";
 import { subSubCategoryServices } from "./subSubCategory.service";
+import { multerUpload } from '../../config/multer.config';
 
 const createSubSubCategory = async (req: Request, res: Response) => {
   try {
-    const subSubCategory = await subSubCategoryServices.createSubSubCategoryService(req.body);
+    let imageUrl;
+    if (req.file && req.file.path) {
+      imageUrl = req.file.path;
+    }
+    const payload = { ...req.body, image: imageUrl };
+    const subSubCategory = await subSubCategoryServices.createSubSubCategoryService(payload);
     res.status(201).json({
       success: true,
       message: "Sub-sub-category created successfully",
@@ -30,7 +36,12 @@ const getSubSubCategories = async (_req: Request, res: Response) => {
 const updateSubSubCategory = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const subSubCategory = await subSubCategoryServices.updateSubSubCategoryService(id, req.body);
+    let imageUrl = req.body.image;
+    if (req.file && req.file.path) {
+      imageUrl = req.file.path;
+    }
+    const payload = { ...req.body, image: imageUrl };
+    const subSubCategory = await subSubCategoryServices.updateSubSubCategoryService(id, payload);
     res.status(200).json({
       success: true,
       message: "Sub-sub-category updated successfully",

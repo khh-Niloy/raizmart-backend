@@ -6,4 +6,5 @@ export interface ISubSubCategory {
   slug: string;
   subcategory: Types.ObjectId; // parent subcategory
   isActive?: boolean;
+  image?: string;
 }

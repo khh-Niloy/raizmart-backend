@@ -2,17 +2,22 @@ import { IBrand } from "./brand.interface";
 import { Brand } from "./brand.model";
 import { Product } from "../product/product.model";
 import { parsePagination, buildMeta } from "../../utils/pagination";
+import { generateSlug } from "../../utils/slug";
 
 const createBrandService = async (payload: Partial<IBrand>) => {
-  const { name } = payload;
+  const { name, image } = payload;
+  console.log("payload", payload);
   if (!name) {
     throw new Error("name is required");
   }
   const exists = await Brand.findOne({ name });
+  console.log("exists", exists);
   if (exists) {
     throw new Error("Brand with this name already exists");
   }
-  const brand = await Brand.create({ name });
+  const slug = generateSlug(name);
+  const brand = await Brand.create({ name, slug, image });
+  console.log("brand", brand);
   return brand;
 };
 
@@ -62,35 +67,40 @@ const getBrandsService = async (
 
 const updateBrandService = async (id: string, payload: Partial<IBrand>) => {
   const { name } = payload;
-  if (!name) {
-    throw new Error("name is required");
-  }
   
-  // Check if brand exists
-  const existingBrand = await Brand.findById(id);
-  if (!existingBrand) {
-    throw new Error("Brand not found");
-  }
-  
-  // Check if another brand with the same name exists (excluding current brand)
-  const duplicateBrand = await Brand.findOne({ 
-    name, 
-    _id: { $ne: id } 
-  });
-  if (duplicateBrand) {
-    throw new Error("Brand with this name already exists");
+  // If name provided, validate and ensure uniqueness
+  if (name) {
+    const existingBrand = await Brand.findById(id);
+    if (!existingBrand) {
+      throw new Error("Brand not found");
+    }
+
+    const duplicateBrand = await Brand.findOne({ 
+      name, 
+      _id: { $ne: id } 
+    });
+    if (duplicateBrand) {
+      throw new Error("Brand with this name already exists");
+    }
+    // Update slug if name changed
+    payload.slug = generateSlug(name);
   }
   
   const brand = await Brand.findByIdAndUpdate(
     id,
-    { name },
+    payload,
     { new: true, runValidators: true }
   );
   return brand;
+};
+
+const getAllBrandsService = async () => {
+  return await Brand.find().lean();
 };
 
 export const brandServices = {
   createBrandService,
   getBrandsService,
   updateBrandService,
+  getAllBrandsService,
 };
