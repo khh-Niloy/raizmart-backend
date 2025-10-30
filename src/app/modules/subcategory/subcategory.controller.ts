@@ -41,6 +41,7 @@ const updateSubcategory = async (req: Request, res: Response) => {
       imageUrl = req.file.path;
     }
     const payload = { ...req.body, image: imageUrl };
+    console.log("payload", payload);
     const subcategory = await subcategoryServices.updateSubcategoryService(id, payload);
     res.status(200).json({
       success: true,
@@ -48,6 +49,7 @@ const updateSubcategory = async (req: Request, res: Response) => {
       data: subcategory,
     });
   } catch (error) {
+    console.log("error", error);
     res.status(400).json({ success: false, message: (error as Error).message });
   }
 };

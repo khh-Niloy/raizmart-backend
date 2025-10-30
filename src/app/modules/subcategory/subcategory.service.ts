@@ -4,11 +4,14 @@ import { generateSlug } from "../../utils/slug";
 
 const createSubcategoryService = async (payload: Partial<ISubcategory>) => {
   const { name, category, image } = payload;
+  console.log("payload", payload);
   if (!name || !category) {
     throw new Error("name and category are required");
   }
   const slug = generateSlug(name || "");
+  console.log("slug", slug);
   const subcategory = await Subcategory.create({ name, slug, category, image });
+  console.log("subcategory", subcategory);
   return subcategory;
 };
 
@@ -21,6 +24,7 @@ const getSubcategoriesService = async () => {
 
 const updateSubcategoryService = async (id: string, payload: Partial<ISubcategory>) => {
   const { name, category, image } = payload;
+  console.log("payload", payload);
   if (!name || !category) {
     throw new Error("name and category are required");
   }

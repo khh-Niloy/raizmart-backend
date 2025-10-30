@@ -13,7 +13,8 @@ export enum TechAttributeTypes {
   CAPACITY = "capacity",
   REGION = "region",
   NETWORK = "network",
-  TYPE = "type"
+  TYPE = "type",
+  SIM = "sim"
 }
 
 // Attribute value interface (for attribute pool)
