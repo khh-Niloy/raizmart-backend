@@ -1,6 +1,9 @@
 import { Request, Response } from "express";
 import { cookiesService } from "../../utils/cookiesService";
 import { authService } from "./auth.service";
+import { IUser } from "../user/user.interface";
+import { jwtServices } from "../../utils/jwt";
+import { envVars } from "../../config/env";
 
 const userLogin = async (req: Request, res: Response) => {
   try {
@@ -155,42 +158,43 @@ const userLogOut = async (req: Request, res: Response) => {
 //   }
 // };
 
-// // ++++++++++++++++++++++++++++++ google ++++++++++++++++++++++++++++++
+// ++++++++++++++++++++++++++++++ google ++++++++++++++++++++++++++++++
 
-// export const googleCallback = async (req: Request, res: Response) => {
-//   const user = req.user;
-//   const redirectTo = (req.query.state ? req.query.state : "") as string;
+export const googleCallback = async (req: Request, res: Response) => {
+  const user = req.user;
+  // console.log(user);
+  const redirectTo = (req.query.state ? req.query.state : "") as string;
+  // console.log(redirectTo);
 
-//   if (redirectTo.startsWith("/")) {
-//     redirectTo.slice(1);
-//   }
+  if (redirectTo.startsWith("/")) {
+    redirectTo.slice(1);
+  }
 
-//   const { _id, email, role } = user as Partial<IUser>;
+  const { _id, email, role } = user as Partial<IUser>;
 
-//   if (!user) {
-//     throw new Error("user not found");
-//   }
+  if (!user) {
+    throw new Error("user not found");
+  }
 
-//   const userPayload = {
-//     userId: _id,
-//     email: email,
-//     role: role,
-//   };
+  const jwtPayload = {
+    userId: _id,
+    email: email,
+    role: role,
+  };
 
-//   const { accessToken, refreshToken } =
-//     createAccessAndRefreshToken(userPayload);
-//   // console.log(accessToken, refreshToken);
-//   setCookie(res, accessToken, refreshToken);
+  const { accessToken, refreshToken } = jwtServices.generateAccessRefreshToken(jwtPayload);
+  cookiesService.setCookie(res, accessToken, refreshToken);
 
-//   res.redirect(`${envVars.FRONTEND_URL}/${redirectTo}`);
-// };
+
+  res.redirect(`${envVars.FRONTEND_URL}/${redirectTo}`);
+};
 
 export const authController = {
   userLogin,
   //   getNewAccessToken,
     userLogOut,
+    googleCallback
   //   changePassword,
-  //   googleCallback,
   //   setPassword,
   //   forgetPassword,
   //   resetPassword

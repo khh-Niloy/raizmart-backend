@@ -1,5 +1,6 @@
-import { Router } from "express";
+import { NextFunction, Request, Response, Router } from "express";
 import { authController } from "./auth.controller";
+import passport from "passport";
 
 export const authRoutes = Router();
 
@@ -8,6 +9,27 @@ authRoutes.post("/login", authController.userLogin);
 // authRoutes.post("/refresh-token", authController.getNewAccessToken);
 
 authRoutes.post("/logout", authController.userLogOut);
+
+// google login -> callback
+authRoutes.get(
+    "/google",
+    async (req: Request, res: Response, next: NextFunction) => {
+      const redirect = req.query.redirect || ("/" as string);
+  
+      passport.authenticate("google", {
+        scope: ["email", "profile"],
+        state: redirect as string,
+      })(req, res, next);
+    }
+  );
+  
+  // callback
+  authRoutes.get(
+    "/google/callback",
+    passport.authenticate("google", { failureRedirect: "/login" }),
+    authController.googleCallback
+  );
+  
 
 // authRoutes.post("/change-password",
 //   roleBasedProtection(...Object.values(Role)),
