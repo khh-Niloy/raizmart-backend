@@ -79,10 +79,7 @@ export const createProductZodSchema = z.object({
     .transform((val) => {
       try {
         const parsed = JSON.parse(val);
-        if (!Array.isArray(parsed)) {
-          throw new Error(`manualVariants must be an array, got ${typeof parsed}`);
-        }
-        
+        if (!Array.isArray(parsed)) return [];
         // Validate each variant against the schema
         return parsed.map((variant: any, index: number) => {
           try {
@@ -91,28 +88,24 @@ export const createProductZodSchema = z.object({
             throw new Error(`Invalid variant at index ${index}: ${error.message}`);
           }
         });
-      } catch (e: any) {
-        throw new Error(`Invalid manualVariants JSON format: ${e.message}`);
+      } catch (_e: any) {
+        return [];
       }
     })
-    .refine((val) => Array.isArray(val) && val.length > 0, {
-      message: "At least one variant is required"
-    }),
+    .optional()
+    .default("[]" as unknown as any),
   specifications: z
     .string()
     .transform((val) => {
       try {
         const parsed = JSON.parse(val);
-        if (!Array.isArray(parsed)) {
-          return [];
-        }
+        if (!Array.isArray(parsed)) return [];
         return parsed.map((spec: any) => specificationSchema.parse(spec));
-      } catch (e) {
+      } catch (_e) {
         return [];
       }
     })
-    .refine((val) => Array.isArray(val) && val.length > 0, {
-      message: "At least one specification is required"
-    }),
+    .optional()
+    .default("[]" as unknown as any),
   status: z.enum(["active", "inactive"]).optional(),
 });

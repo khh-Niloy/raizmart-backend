@@ -16,8 +16,8 @@ const subcategorySchema = new Schema<ISubcategory>(
   }
 );
 
-// Ensure uniqueness of slug within the scope of a category
-subcategorySchema.index({ category: 1}, { unique: true });
+// Ensure uniqueness of slug within the scope of a category (allow many subcategories per category)
+// subcategorySchema.index({ category: 1}, { unique: true });
 
 // Keep parent Category.subcategories in sync when a Subcategory is created
 subcategorySchema.post("save", async function (doc) {

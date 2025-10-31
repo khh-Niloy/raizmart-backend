@@ -109,14 +109,14 @@ const productSchema = new Schema<IProduct>(
 );
 
 // Indexes for category filtering
-productSchema.index({ category: 1 });
-productSchema.index({ category: 1, subCategory: 1 });
-productSchema.index({ category: 1, subCategory: 1, subSubCategory: 1 });
+// productSchema.index({ category: 1 });
+// productSchema.index({ category: 1, subCategory: 1 });
+// productSchema.index({ category: 1, subCategory: 1, subSubCategory: 1 });
 // Indexes to support queries on categoryAssignments
-productSchema.index({ "categoryAssignments.category": 1 });
-productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1 });
-productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1, "categoryAssignments.subSubCategory": 1 });
-productSchema.index({ brand: 1 });
-productSchema.index({ name: 1 });
+// productSchema.index({ "categoryAssignments.category": 1 });
+// productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1 });
+// productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1, "categoryAssignments.subSubCategory": 1 }); 
+// productSchema.index({ brand: 1 });
+// productSchema.index({ name: 1 });
 
 export const Product = model<IProduct>("Product", productSchema);
