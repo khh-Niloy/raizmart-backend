@@ -85,6 +85,11 @@ export interface IProduct {
   specifications: Specification[];
   status: "active" | "inactive";
   isFeatured?: boolean; // Featured product flag
+  // Product-level gallery images (separate from attribute-bound images)
+  images?: string[];
+  // Optional simple pricing without variants/attributes
+  price?: number;
+  stock?: number;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -73,7 +73,19 @@ export const createProductZodSchema = z.object({
   searchTags: z.string().optional(),
   brand: z.string().optional(),
   description: z.any().optional(),
-  attributes: z.array(productAttributeSchema).min(1, "At least one attribute is required"),
+  // Allow creating a product without attributes; accept either JSON string or array
+  attributes: z
+    .any()
+    .transform((val) => {
+      try {
+        const parsed = typeof val === "string" ? JSON.parse(val) : val;
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((attr: any) => productAttributeSchema.parse(attr));
+      } catch (_e) {
+        return [];
+      }
+    })
+    .optional(),
   manualVariants: z
     .string()
     .transform((val) => {
@@ -107,5 +119,20 @@ export const createProductZodSchema = z.object({
     })
     .optional()
     .default("[]" as unknown as any),
+  // Optional simple price/stock when no variants are used (accept string numbers for multipart)
+  price: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "price must be a non-negative number",
+    })
+    .optional(),
+  stock: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "stock must be a non-negative number",
+    })
+    .optional(),
   status: z.enum(["active", "inactive"]).optional(),
 });

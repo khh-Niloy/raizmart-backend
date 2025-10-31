@@ -69,10 +69,28 @@ const createProductService = async (
     files
   );
 
-  // Create variants manually from provided selections
+  // Collect product-level gallery images from files with fieldname starting with 'gallery'
+  const galleryImages = (files || [])
+    .filter((f) =>
+      f.fieldname === "gallery" ||
+      f.fieldname?.startsWith?.("gallery") ||
+      f.fieldname === "galleryImages" ||
+      f.fieldname?.startsWith?.("galleryImages")
+    )
+    .map((f) => f.path);
+
+  // Create variants manually from provided selections (safely parse multipart strings)
   const manualVariants: IVariant[] = [];
-  if (body.manualVariants && body.manualVariants.length > 0) {
-    body.manualVariants.forEach((variantData) => {
+  let incomingManual: any = (body as any)?.manualVariants;
+  if (typeof incomingManual === "string") {
+    try {
+      incomingManual = JSON.parse(incomingManual);
+    } catch (_e) {
+      incomingManual = [];
+    }
+  }
+  if (Array.isArray(incomingManual) && incomingManual.length > 0) {
+    incomingManual.forEach((variantData: any) => {
       const variant = createVariantFromSelections(
         body.name || "",
         processedAttributes,
@@ -80,6 +98,23 @@ const createProductService = async (
       );
       manualVariants.push(variant);
     });
+  }
+
+  // If no manual variants provided and simple price/stock present, create a simple variant
+  if (manualVariants.length === 0 && (body as any)?.price !== undefined) {
+    const simplePrice = Number((body as any).price);
+    const simpleStock = (body as any).stock !== undefined ? Number((body as any).stock) : 0;
+    if (!Number.isNaN(simplePrice)) {
+      const random = Math.floor(1000 + Math.random() * 9000);
+      const sku = `${slug.substring(0, 3).toUpperCase()}-SMP-${random}`;
+      manualVariants.push({
+        sku,
+        attributeCombination: [],
+        finalPrice: simplePrice,
+        stock: Number.isNaN(simpleStock) ? 0 : simpleStock,
+        isActive: true,
+      });
+    }
   }
 
   const payload = {
@@ -93,10 +128,16 @@ const createProductService = async (
     subCategory: subCategory,
     subSubCategory: subSubCategory,
     categoryAssignments,
+    images: galleryImages,
+    // persist simple fields too (optional)
+    price: (body as any)?.price !== undefined ? Number((body as any).price) : undefined,
+    stock: (body as any)?.stock !== undefined ? Number((body as any).stock) : undefined,
   };
 
   // Remove manualVariants from payload as it's not part of IProduct
   delete (payload as any).manualVariants;
+
+  console.log("payload", payload);
 
   const product = await Product.create(payload);
   return product;
@@ -373,6 +414,23 @@ const updateProductService = async (
     updatedVariants = [...product.variants, ...manualVariants];
   }
 
+  // If still no variants and simple price/stock provided, ensure one simple variant exists (replace or add)
+  if (updatedVariants.length === 0 && (body as any)?.price !== undefined) {
+    const simplePrice = Number((body as any).price);
+    const simpleStock = (body as any).stock !== undefined ? Number((body as any).stock) : 0;
+    if (!Number.isNaN(simplePrice)) {
+      const random = Math.floor(1000 + Math.random() * 9000);
+      const sku = `${(product.slug || "PRD").substring(0, 3).toUpperCase()}-SMP-${random}`;
+      updatedVariants = [{
+        sku,
+        attributeCombination: [],
+        finalPrice: simplePrice,
+        stock: Number.isNaN(simpleStock) ? 0 : simpleStock,
+        isActive: true,
+      }];
+    }
+  }
+
   // Handle search tags
   const searchTags = body?.searchTags
     ? (body.searchTags as unknown as string)
@@ -428,6 +486,26 @@ const updateProductService = async (
     subCategory: subCategory,
     subSubCategory: subSubCategory,
     categoryAssignments,
+    // Replace gallery images if new ones uploaded under 'gallery'
+    images: (files || [])
+      .filter((f) =>
+        f.fieldname === "gallery" ||
+        f.fieldname?.startsWith?.("gallery") ||
+        f.fieldname === "galleryImages" ||
+        f.fieldname?.startsWith?.("galleryImages")
+      )
+      .map((f) => f.path).length > 0
+      ? (files || [])
+          .filter((f) =>
+            f.fieldname === "gallery" ||
+            f.fieldname?.startsWith?.("gallery") ||
+            f.fieldname === "galleryImages" ||
+            f.fieldname?.startsWith?.("galleryImages")
+          )
+          .map((f) => f.path)
+      : product.images,
+    price: (body as any)?.price !== undefined ? Number((body as any).price) : product.price,
+    stock: (body as any)?.stock !== undefined ? Number((body as any).stock) : product.stock,
   };
 
   // Remove manualVariants from updateData as it's not part of IProduct

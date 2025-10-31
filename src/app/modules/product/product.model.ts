@@ -101,6 +101,11 @@ const productSchema = new Schema<IProduct>(
     specifications: [specificationSchema],
     status: { type: String, enum: ["active", "inactive"], default: "active" },
     isFeatured: { type: Boolean, default: false },
+    // Product-level gallery images
+    images: [{ type: String }],
+    // Optional simple pricing without variants/attributes
+    price: { type: Number },
+    stock: { type: Number },
   },
   {
     timestamps: true,
