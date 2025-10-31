@@ -11,6 +11,8 @@ import { productRoutes } from "./app/modules/product/product.route";
 import { sliderRoutes } from "./app/modules/slider/slider.route";
 import { othersImageRoutes } from "./app/modules/othersImage/othersImage.route";
 import { featuredItemRoutes } from "./app/modules/featuredItem/featuredItem.route";
+import { couponRoutes } from "./app/modules/coupon/coupon.route";
+import { offerRoutes } from "./app/modules/offer/offer.route";
 
 export const routes = Router();
 
@@ -62,6 +64,14 @@ const allRoutes = [
   {
     path: "/featured-items",
     route: featuredItemRoutes,
+  },
+  {
+    path: "/coupons",
+    route: couponRoutes,
+  },
+  {
+    path: "/offers",
+    route: offerRoutes,
   },
 ];
 

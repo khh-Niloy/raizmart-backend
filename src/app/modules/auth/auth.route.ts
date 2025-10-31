@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response, Router } from "express";
 import { authController } from "./auth.controller";
 import passport from "passport";
+import { roleBasedProtection } from "../../middleware/roleBasedProtection";
+import { Role } from "../user/user.interface";
 
 export const authRoutes = Router();
 
@@ -31,10 +33,10 @@ authRoutes.get(
   );
   
 
-// authRoutes.post("/change-password",
-//   roleBasedProtection(...Object.values(Role)),
-//   authController.changePassword
-// );
+authRoutes.post("/change-password",
+  roleBasedProtection(...Object.values(Role)),
+  authController.changePassword
+);
 
 // authRoutes.post("/set-password",
 //   roleBasedProtection(...Object.values(Role)),

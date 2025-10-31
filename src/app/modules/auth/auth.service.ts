@@ -1,6 +1,7 @@
 import { IUser } from "../user/user.interface";
 import { User } from "../user/user.model";
 import { jwtServices } from "../../utils/jwt";
+import { JwtPayload } from "jsonwebtoken";
 
 const userLoginService = async (playLoad: Partial<IUser>) => {
     console.log(playLoad)
@@ -43,53 +44,62 @@ const userLoginService = async (playLoad: Partial<IUser>) => {
 //   return newAccessstoken;
 // };
 
-// const changePassword = async (
-//   oldPassword: string,
-//   newPassword: string,
-//   payload: JwtPayload
-// ) => {
-//   const user = await User.findById(payload.userId);
+const changePassword = async (
+  oldPassword: string,
+  newPassword: string,
+  payload: JwtPayload
+) => {
+  if (!oldPassword || !newPassword) {
+    throw new Error("oldPassword and newPassword are required");
+  }
 
-//   if (!user) {
-//     throw new Error("user not exist");
-//   }
+  const user = await User.findById(payload.userId);
 
-//   const isPasswordOK = await bcryptjs.compare(
-//     oldPassword,
-//     user?.password as string
-//   );
+  if (!user) {
+    throw new Error("user not exist");
+  }
 
-//   if (!isPasswordOK) {
-//     throw new Error("old password did not match!");
-//   }
+  if (user.isDeleted) {
+    throw new Error("user is deleted!");
+  }
 
-//   const newHashedPassword = await bcryptjs.hash(
-//     newPassword,
-//     parseInt(envVars.BCRYPT_SALT_ROUND)
-//   );
+  if (!user.password) {
+    throw new Error("password not set for this account");
+  }
 
-//   user.password = newHashedPassword;
-//   user.save();
-// };
+  const isPasswordOK = await jwtServices.checkHashedPassword(
+    oldPassword,
+    user.password as string
+  );
+
+  if (!isPasswordOK) {
+    throw new Error("old password did not match!");
+  }
+
+  const newHashedPassword = await jwtServices.generateHashedPass(newPassword);
+
+  user.password = newHashedPassword;
+  await user.save();
+};
 
 // const setPassword = async (password: string, userInfo: JwtPayload) => {
 //   const user = await User.findById(userInfo.userId);
-
+//
 //   if (!user) {
 //     throw new Error("user not exist");
 //   }
-
+//
 //   if(user.password && user.auths.some(prodiver => prodiver.provider === "google")){
 //     throw new Error("You have already set you password. Now you can change the password from your profile password update");
-
+//
 //   }
-
+//
 //   const newHashedPassword = await bcryptjs.hash(password, envVars.BCRYPT_SALT_ROUND);
-
+//
 //   const credentialProvider : IauthProvider = {
 //     provider: "credential", providerId: user.email
 //   }
-
+//
 //   const auths :  IauthProvider[] = [...user.auths, credentialProvider]
 //   user.auths = auths
 //   user.password = newHashedPassword;
@@ -98,36 +108,36 @@ const userLoginService = async (playLoad: Partial<IUser>) => {
 
 // const forgetPasswordService = async (email: string) => {
 //   const existUser = await User.findOne({email: email});
-
+//
 //   if (!existUser) {
 //     throw new Error("user does not exist");
 //   }
-
+//
 //   if (
 //     existUser?.isActive === isActive.BLOCKED ||
 //     existUser?.isActive === isActive.INACTIVE
 //   ) {
 //     throw new Error(`user is ${existUser?.isActive}!`);
 //   }
-
+//
 //   if(existUser?.isDeleted) {
 //     throw new Error("user is deleted!");
 //   }
-
+//
 //   // ! have to add is verified check
-
+//
 //   const jwtPayload = {
 //     userId: existUser._id,
 //     email: existUser.email,
 //     role: existUser.role,
 //   };
-
+//
 //   const resetToken = jwt.sign(jwtPayload, envVars.JWT_ACCESS_SECRET, {
 //     expiresIn: "10m"
 //   })
-
+//
 //   const resetUILink = `${envVars.FRONTEND_URL}/reset-password?id=${existUser._id}&token=${resetToken}`
-
+//
 //   sendEmail({
 //     to: existUser?.email,
 //     subject: "Password Reset",
@@ -137,21 +147,21 @@ const userLoginService = async (playLoad: Partial<IUser>) => {
 //       resetUILink
 //     }
 //   })
-
+//
 // };
 
 // const resetPasswordService = async (id: string, password: string, userInfo: JwtPayload) => {
-
+//
 //   if(id === userInfo.userId){
 //     throw new Error("user id does not match");
 //   }
-
+//
 //   const user = await User.findById(id)
-
+//
 //   if(!user){
 //     throw new Error("user does not match");
 //   }
-
+//
 //   const newUpdatedHashedPassword = await bcryptjs.hash(
 //     password,
 //     parseInt(envVars.BCRYPT_SALT_ROUND)
@@ -163,7 +173,7 @@ const userLoginService = async (playLoad: Partial<IUser>) => {
 export const authService = {
   userLoginService,
   //   getNewAccessTokenService,
-  //   changePassword,
+    changePassword,
   //   setPassword,
   //   forgetPasswordService,
   //   resetPasswordService
