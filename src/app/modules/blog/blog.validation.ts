@@ -3,13 +3,13 @@ import { z } from "zod";
 // Blog content validation schema for EditorJS structure
 const blogContentSchema = z.object({
   time: z.number().optional(),
-  blocks: z.array(z.any()).min(1, "Blog content must have at least one block"),
+  blocks: z.array(z.any()).min(1, "Blog content must have at least one block").optional(),
   version: z.string().optional(),
-});
+}).passthrough(); // Allow additional properties
 
-// Create blog validation schema
+// Create blog validation schema - handles FormData from frontend
 export const createBlogZodSchema = z.object({
-  blogTitle: z
+  title: z
     .string()
     .min(1, "Blog title is required")
     .max(200, "Blog title must be less than 200 characters")
@@ -19,42 +19,111 @@ export const createBlogZodSchema = z.object({
     .min(1, "Category is required")
     .regex(/^[0-9a-fA-F]{24}$/, "Invalid category ID format"),
   tags: z
-    .array(z.string().min(1, "Tag cannot be empty").trim())
-    .min(1, "At least one tag is required")
-    .max(10, "Maximum 10 tags allowed"),
-  image: z
     .string()
-    .min(1, "Image is required")
-    .url("Image must be a valid URL"),
-  blogContent: blogContentSchema,
+    .min(1, "Tags are required")
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((tag) => tag && tag.trim()).map((tag) => tag.trim());
+        }
+        // If not array, treat as comma-separated string
+        return val.split(',').map((tag: string) => tag.trim()).filter((tag: string) => tag);
+      } catch {
+        // If not valid JSON, treat as comma-separated string
+        return val.split(',').map((tag: string) => tag.trim()).filter((tag: string) => tag);
+      }
+    })
+    .refine((tags) => Array.isArray(tags) && tags.length > 0, {
+      message: "At least one tag is required",
+    })
+    .refine((tags) => Array.isArray(tags) && tags.length <= 10, {
+      message: "Maximum 10 tags allowed",
+    }),
+  content: z
+    .string()
+    .min(1, "Blog content is required")
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        // Accept any valid JSON object/array for content
+        // EditorJS structure may vary, so we're flexible
+        if (typeof parsed === 'object' && parsed !== null) {
+          return parsed;
+        }
+        throw new Error("Content must be a valid JSON object or array");
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("must be a valid JSON")) {
+          throw error;
+        }
+        throw new Error("Invalid content format. Expected JSON string.");
+      }
+    }),
   status: z.enum(["active", "inactive"]).optional().default("active"),
+  // createdAt and updatedAt are handled by mongoose timestamps, so we ignore them
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
 });
 
-// Update blog validation schema
+// Update blog validation schema - handles FormData from frontend, all fields optional
 export const updateBlogZodSchema = z.object({
-  blogTitle: z
+  title: z
     .string()
-    .min(1, "Blog title is required")
+    .min(1, "Blog title cannot be empty")
     .max(200, "Blog title must be less than 200 characters")
     .trim()
     .optional(),
   category: z
     .string()
-    .min(1, "Category is required")
+    .min(1, "Category cannot be empty")
     .regex(/^[0-9a-fA-F]{24}$/, "Invalid category ID format")
     .optional(),
   tags: z
-    .array(z.string().min(1, "Tag cannot be empty").trim())
-    .min(1, "At least one tag is required")
-    .max(10, "Maximum 10 tags allowed")
-    .optional(),
-  image: z
     .string()
-    .min(1, "Image is required")
-    .url("Image must be a valid URL")
-    .optional(),
-  blogContent: blogContentSchema.optional(),
+    .optional()
+    .transform((val) => {
+      if (!val || val.trim() === "") return undefined;
+      try {
+        const parsed = JSON.parse(val);
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter((tag) => tag && tag.trim()).map((tag) => tag.trim());
+          return filtered.length > 0 ? filtered : undefined;
+        }
+        // If not array, treat as comma-separated string
+        const tags = val.split(',').map((tag: string) => tag.trim()).filter((tag: string) => tag);
+        return tags.length > 0 ? tags : undefined;
+      } catch {
+        // If not valid JSON, treat as comma-separated string
+        const tags = val.split(',').map((tag: string) => tag.trim()).filter((tag: string) => tag);
+        return tags.length > 0 ? tags : undefined;
+      }
+    })
+    .refine((tags) => tags === undefined || (Array.isArray(tags) && tags.length > 0 && tags.length <= 10), {
+      message: "Tags must be 1-10 items if provided",
+    }),
+  content: z
+    .string()
+    .optional()
+    .transform((val) => {
+      if (!val || val.trim() === "") return undefined;
+      try {
+        const parsed = JSON.parse(val);
+        // Accept any valid JSON object/array for content (flexible structure)
+        if (typeof parsed === 'object' && parsed !== null) {
+          return parsed;
+        }
+        throw new Error("Content must be a valid JSON object or array");
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("must be a valid JSON")) {
+          throw error;
+        }
+        throw new Error("Invalid content format. Expected JSON string.");
+      }
+    }),
   status: z.enum(["active", "inactive"]).optional(),
+  // createdAt and updatedAt are handled by mongoose timestamps, so we ignore them
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
 });
 
 // Blog query parameters validation schema
