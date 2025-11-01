@@ -103,6 +103,10 @@ const productSchema = new Schema<IProduct>(
     isFeatured: { type: Boolean, default: false },
     // Product-level gallery images
     images: [{ type: String }],
+    // Description image for product description section
+    descriptionImage: { type: String },
+    // Video link for product video
+    video: { type: String },
     // Optional simple pricing without variants/attributes
     price: { type: Number },
     stock: { type: Number },

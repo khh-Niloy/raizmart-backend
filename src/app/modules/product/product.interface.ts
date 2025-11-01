@@ -87,6 +87,10 @@ export interface IProduct {
   isFeatured?: boolean; // Featured product flag
   // Product-level gallery images (separate from attribute-bound images)
   images?: string[];
+  // Description image for product description section
+  descriptionImage?: string;
+  // Video link for product video
+  video?: string;
   // Optional simple pricing without variants/attributes
   price?: number;
   stock?: number;

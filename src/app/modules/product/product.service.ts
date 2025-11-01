@@ -79,6 +79,19 @@ const createProductService = async (
     )
     .map((f) => f.path);
 
+  // Collect description image from files with fieldname 'descriptionImage'
+  const descriptionImageFile = (files || []).find(
+    (f) =>
+      f.fieldname === "descriptionImage" ||
+      f.fieldname === "description_image"
+  );
+  const descriptionImage = descriptionImageFile?.path || undefined;
+
+  // Get video link from body (allow empty string to clear video)
+  const video = (body as any)?.video && (body as any).video.trim() !== "" 
+    ? (body as any).video 
+    : undefined;
+
   // Create variants manually from provided selections (safely parse multipart strings)
   const manualVariants: IVariant[] = [];
   let incomingManual: any = (body as any)?.manualVariants;
@@ -129,6 +142,8 @@ const createProductService = async (
     subSubCategory: subSubCategory,
     categoryAssignments,
     images: galleryImages,
+    descriptionImage: descriptionImage,
+    video: video,
     // persist simple fields too (optional)
     price: (body as any)?.price !== undefined ? Number((body as any).price) : undefined,
     stock: (body as any)?.stock !== undefined ? Number((body as any).stock) : undefined,
@@ -390,37 +405,69 @@ const updateProductService = async (
     throw new Error("Product not found");
   }
 
-  // Process attributes and handle image uploads if files are provided
-  let processedAttributes = product.attributes;
-  if (files && files.length > 0) {
+  // Handle slug regeneration if name is updated
+  let slug = product.slug;
+  if (body.name && body.name !== product.name) {
+    slug = generateSlug(body.name);
+  }
+
+  // Handle search tags update
+  let searchTags = product.searchTags;
+  if (body?.searchTags !== undefined) {
+    if (typeof body.searchTags === "string") {
+      const tagsString = body.searchTags as string;
+      searchTags = tagsString
+        .split(",")
+        .map((tag: string) => tag.trim())
+        .filter((tag: string) => tag.length > 0);
+    } else if (Array.isArray(body.searchTags)) {
+      searchTags = body.searchTags;
+    }
+  }
+
+  // Handle attributes update - replace if provided, otherwise keep existing
+  let processedAttributes = body.attributes !== undefined 
+    ? body.attributes 
+    : product.attributes;
+  
+  // Process attribute images if files are provided
+  if (files && files.length > 0 && processedAttributes.length > 0) {
     processedAttributes = processAttributeImages(
-      body.attributes || product.attributes,
+      processedAttributes,
       files
     );
   }
 
-  // Handle manual variants if provided
+  // Handle variants update
   let updatedVariants = product.variants;
-  if (body.manualVariants && body.manualVariants.length > 0) {
-    const manualVariants: IVariant[] = [];
-    body.manualVariants.forEach((variantData) => {
-      const variant = createVariantFromSelections(
-        body.name || product.name,
-        processedAttributes,
-        variantData
-      );
-      manualVariants.push(variant);
-    });
-    updatedVariants = [...product.variants, ...manualVariants];
+  
+  // If manualVariants are provided, replace existing variants
+  if (body.manualVariants !== undefined) {
+    if (Array.isArray(body.manualVariants) && body.manualVariants.length > 0) {
+      const manualVariants: IVariant[] = [];
+      body.manualVariants.forEach((variantData) => {
+        const variant = createVariantFromSelections(
+          body.name || product.name,
+          processedAttributes,
+          variantData
+        );
+        manualVariants.push(variant);
+      });
+      updatedVariants = manualVariants; // Replace, don't append
+    } else if (Array.isArray(body.manualVariants) && body.manualVariants.length === 0) {
+      // Empty array means clear all variants
+      updatedVariants = [];
+    }
   }
 
-  // If still no variants and simple price/stock provided, ensure one simple variant exists (replace or add)
+  // If no variants exist and simple price/stock provided, create a simple variant
   if (updatedVariants.length === 0 && (body as any)?.price !== undefined) {
     const simplePrice = Number((body as any).price);
     const simpleStock = (body as any).stock !== undefined ? Number((body as any).stock) : 0;
     if (!Number.isNaN(simplePrice)) {
       const random = Math.floor(1000 + Math.random() * 9000);
-      const sku = `${(product.slug || "PRD").substring(0, 3).toUpperCase()}-SMP-${random}`;
+      const currentSlug = slug || product.slug || "PRD";
+      const sku = `${currentSlug.substring(0, 3).toUpperCase()}-SMP-${random}`;
       updatedVariants = [{
         sku,
         attributeCombination: [],
@@ -431,85 +478,134 @@ const updateProductService = async (
     }
   }
 
-  // Handle search tags
-  const searchTags = body?.searchTags
-    ? (body.searchTags as unknown as string)
-        .split(",")
-        .map((tag: string) => tag.trim())
-    : product.searchTags;
-
-  // Handle ObjectId conversions
-  const brand = body?.brand ? new Types.ObjectId(body?.brand) : product.brand;
-  let category = body?.category
-    ? new Types.ObjectId(body?.category)
+  // Handle ObjectId conversions - only update if provided
+  const brand = body?.brand !== undefined 
+    ? (body.brand ? new Types.ObjectId(body.brand) : null)
+    : product.brand;
+  
+  let category = body?.category !== undefined
+    ? new Types.ObjectId(body.category)
     : product.category;
-  let subCategory = body?.subCategory
-    ? new Types.ObjectId(body?.subCategory)
+  
+  let subCategory = body?.subCategory !== undefined
+    ? new Types.ObjectId(body.subCategory)
     : product.subCategory;
-  let subSubCategory = body?.subSubCategory
-    ? new Types.ObjectId(body?.subSubCategory)
+  
+  let subSubCategory = body?.subSubCategory !== undefined
+    ? (body.subSubCategory ? new Types.ObjectId(body.subSubCategory) : undefined)
     : product.subSubCategory;
 
   // Handle categoryAssignments if provided
-  let categoryAssignments:
-    | {
-        category: Types.ObjectId;
-        subCategory: Types.ObjectId;
-        subSubCategory?: Types.ObjectId;
-      }[]
-    | undefined = product.categoryAssignments as any;
-  const incomingAssignments = (body as any)?.categoryAssignments as
-    | any[]
-    | undefined;
-  if (incomingAssignments && Array.isArray(incomingAssignments)) {
-    categoryAssignments = incomingAssignments.map((m) => ({
-      category: new Types.ObjectId(m.category),
-      subCategory: new Types.ObjectId(m.subCategory),
-      subSubCategory: m?.subSubCategory
-        ? new Types.ObjectId(m.subSubCategory)
-        : undefined,
-    }));
-    if (categoryAssignments.length > 0) {
-      category = category || categoryAssignments[0].category;
-      subCategory = subCategory || categoryAssignments[0].subCategory;
-      subSubCategory = subSubCategory || categoryAssignments[0].subSubCategory;
+  let categoryAssignments = product.categoryAssignments as any;
+  const incomingAssignments = (body as any)?.categoryAssignments;
+  if (incomingAssignments !== undefined) {
+    if (Array.isArray(incomingAssignments) && incomingAssignments.length > 0) {
+      categoryAssignments = incomingAssignments.map((m: any) => ({
+        category: new Types.ObjectId(m.category),
+        subCategory: new Types.ObjectId(m.subCategory),
+        subSubCategory: m?.subSubCategory
+          ? new Types.ObjectId(m.subSubCategory)
+          : undefined,
+      }));
+      // Derive primary category fields from first mapping if not explicitly provided
+      if (body?.category === undefined && categoryAssignments[0]?.category) {
+        category = categoryAssignments[0].category;
+      }
+      if (body?.subCategory === undefined && categoryAssignments[0]?.subCategory) {
+        subCategory = categoryAssignments[0].subCategory;
+      }
+      if (body?.subSubCategory === undefined && categoryAssignments[0]?.subSubCategory) {
+        subSubCategory = categoryAssignments[0].subSubCategory;
+      }
+    } else if (Array.isArray(incomingAssignments) && incomingAssignments.length === 0) {
+      // Empty array means clear assignments
+      categoryAssignments = undefined;
     }
   }
 
-  const updateData = {
-    ...body,
-    attributes: processedAttributes,
-    variants: updatedVariants,
-    searchTags: searchTags,
-    brand: brand,
-    category: category,
-    subCategory: subCategory,
-    subSubCategory: subSubCategory,
-    categoryAssignments,
-    // Replace gallery images if new ones uploaded under 'gallery'
-    images: (files || [])
-      .filter((f) =>
-        f.fieldname === "gallery" ||
-        f.fieldname?.startsWith?.("gallery") ||
-        f.fieldname === "galleryImages" ||
-        f.fieldname?.startsWith?.("galleryImages")
-      )
-      .map((f) => f.path).length > 0
-      ? (files || [])
-          .filter((f) =>
-            f.fieldname === "gallery" ||
-            f.fieldname?.startsWith?.("gallery") ||
-            f.fieldname === "galleryImages" ||
-            f.fieldname?.startsWith?.("galleryImages")
-          )
-          .map((f) => f.path)
-      : product.images,
-    price: (body as any)?.price !== undefined ? Number((body as any).price) : product.price,
-    stock: (body as any)?.stock !== undefined ? Number((body as any).stock) : product.stock,
-  };
+  // Handle gallery images - replace if new ones uploaded, otherwise keep existing
+  let galleryImages = product.images;
+  const newGalleryFiles = (files || []).filter((f) =>
+    f.fieldname === "gallery" ||
+    f.fieldname?.startsWith?.("gallery") ||
+    f.fieldname === "galleryImages" ||
+    f.fieldname?.startsWith?.("galleryImages")
+  );
+  if (newGalleryFiles.length > 0) {
+    galleryImages = newGalleryFiles.map((f) => f.path);
+  }
 
-  // Remove manualVariants from updateData as it's not part of IProduct
-  delete (updateData as any).manualVariants;
+  // Handle description image update
+  let descriptionImage = product.descriptionImage;
+  const descriptionImageFile = (files || []).find(
+    (f) =>
+      f.fieldname === "descriptionImage" ||
+      f.fieldname === "description_image"
+  );
+  if (descriptionImageFile) {
+    descriptionImage = descriptionImageFile.path;
+  } else if ((body as any)?.descriptionImage !== undefined) {
+    // Allow clearing description image by sending empty string
+    descriptionImage = (body as any).descriptionImage && (body as any).descriptionImage.trim() !== ""
+      ? (body as any).descriptionImage
+      : undefined;
+  }
+
+  // Handle video link update (allow empty string to clear video)
+  let video = product.video;
+  if ((body as any)?.video !== undefined) {
+    video = (body as any).video && (body as any).video.trim() !== "" 
+      ? (body as any).video 
+      : undefined;
+  }
+
+  // Handle simple price/stock - only update if provided
+  let price = product.price;
+  let stock = product.stock;
+  if ((body as any)?.price !== undefined) {
+    price = (body as any).price !== null && (body as any).price !== "" 
+      ? Number((body as any).price) 
+      : undefined;
+  }
+  if ((body as any)?.stock !== undefined) {
+    stock = (body as any).stock !== null && (body as any).stock !== "" 
+      ? Number((body as any).stock) 
+      : undefined;
+  }
+
+  // Build update data object - only include fields that should be updated
+  const updateData: any = {};
+
+  // Always include these if they were calculated
+  if (body.name !== undefined) updateData.name = body.name;
+  if (slug !== product.slug) updateData.slug = slug;
+  if (searchTags !== product.searchTags) updateData.searchTags = searchTags;
+  if (body.description !== undefined) updateData.description = body.description;
+  if (body.attributes !== undefined) updateData.attributes = processedAttributes;
+  if (body.manualVariants !== undefined) updateData.variants = updatedVariants;
+  if (body.specifications !== undefined) updateData.specifications = body.specifications;
+  if (body.status !== undefined) updateData.status = body.status;
+  if (body.isFeatured !== undefined) updateData.isFeatured = body.isFeatured;
+
+  // Category fields
+  if (body.category !== undefined) updateData.category = category;
+  if (body.subCategory !== undefined) updateData.subCategory = subCategory;
+  if (body.subSubCategory !== undefined) updateData.subSubCategory = subSubCategory;
+  if (incomingAssignments !== undefined) updateData.categoryAssignments = categoryAssignments;
+
+  // Reference fields
+  if (body.brand !== undefined) updateData.brand = brand;
+
+  // Image and media fields
+  if (newGalleryFiles.length > 0 || body.images !== undefined) updateData.images = galleryImages;
+  if (descriptionImageFile || (body as any)?.descriptionImage !== undefined) {
+    updateData.descriptionImage = descriptionImage;
+  }
+  if ((body as any)?.video !== undefined) updateData.video = video;
+
+  // Simple price/stock
+  if ((body as any)?.price !== undefined) updateData.price = price;
+  if ((body as any)?.stock !== undefined) updateData.stock = stock;
 
   const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
     new: true,
@@ -517,6 +613,7 @@ const updateProductService = async (
   })
     .populate("category")
     .populate("subCategory")
+    .populate("subSubCategory")
     .populate("brand");
 
   return updatedProduct;
