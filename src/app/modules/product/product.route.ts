@@ -29,6 +29,9 @@ productRoutes.get("/search", productController.searchProducts);
 // GET /api/v1/products/featured - Get featured products
 productRoutes.get("/featured", productController.getFeaturedProducts);
 
+// GET /api/v1/products/stock - Get stock for all products
+productRoutes.get("/stock", productController.getAllProductsStock);
+
 // GET /api/v1/products/:id - Get single product by ID
 productRoutes.get("/:id", productController.getProductById);
 

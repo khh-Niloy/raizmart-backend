@@ -636,6 +636,85 @@ const toggleFeaturedService = async (id: string, isFeatured: boolean) => {
   return product;
 };
 
+const getAllProductsStockService = async () => {
+  const products = await Product.find()
+    .select("name slug variants stock price status images attributes")
+    .lean();
+
+  const stockData = products.map((product) => {
+    const hasVariants = product.variants && product.variants.length > 0;
+
+    const baseData = {
+      productId: product._id,
+      productName: product.name,
+      slug: product.slug,
+      status: product.status,
+    };
+
+    if (hasVariants) {
+      // For products with variants, return array of variants with stock and images
+      return {
+        ...baseData,
+        variants: product.variants.map((variant) => {
+          // Find images from color attribute if available
+          let variantImages: string[] = [];
+          
+          if (variant.attributeCombination && product.attributes) {
+            // Look for color attribute in the variant's combination
+            const colorCombination = variant.attributeCombination.find(
+              (attr) => attr.attributeType === "color"
+            );
+            
+            if (colorCombination) {
+              // Find the color attribute in product attributes
+              const colorAttribute = product.attributes.find(
+                (attr) => attr.type === "color"
+              );
+              
+              if (colorAttribute) {
+                // Find the matching value by attributeValue
+                const matchingValue = colorAttribute.values.find(
+                  (val) => val.value === colorCombination.attributeValue
+                );
+                
+                if (matchingValue && matchingValue.images) {
+                  variantImages = matchingValue.images;
+                }
+              }
+            }
+          }
+          
+          // Fallback to product-level images if no variant images found
+          if (variantImages.length === 0 && product.images) {
+            variantImages = product.images;
+          }
+
+          return {
+            sku: variant.sku,
+            stock: variant.stock || 0,
+            price: variant.finalPrice || 0,
+            images: variantImages,
+            attributeCombination: (variant.attributeCombination || []).map((attr) => ({
+              attributeName: attr.attributeName,
+              attributeLabel: attr.attributeLabel,
+            })),
+          };
+        }),
+      };
+    } else {
+      // For products without variants, return simple stock with product images
+      return {
+        ...baseData,
+        stock: product.stock !== undefined && product.stock !== null ? product.stock : 0,
+        price: product.price || null,
+        images: product.images || [],
+      };
+    }
+  });
+
+  return stockData;
+};
+
 export const productServices = {
   createProductService,
   getProductsService,
@@ -646,4 +725,5 @@ export const productServices = {
   getProductBySlugService,
   updateProductService,
   toggleFeaturedService,
+  getAllProductsStockService,
 };

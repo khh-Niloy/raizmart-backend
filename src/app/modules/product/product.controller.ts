@@ -146,6 +146,22 @@ const searchProducts = async (req: Request, res: Response) => {
   }
 };
 
+const getAllProductsStock = async (_req: Request, res: Response) => {
+  try {
+    const stockData = await productServices.getAllProductsStockService();
+    res.status(200).json({
+      success: true,
+      message: "All products stock fetched successfully",
+      data: stockData,
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: error.message || "Internal server error",
+    });
+  }
+};
+
 export const productController = {
   createProduct,
   getProducts,
@@ -156,4 +172,5 @@ export const productController = {
   getProductById,
   updateProduct,
   toggleFeatured,
+  getAllProductsStock,
 };
