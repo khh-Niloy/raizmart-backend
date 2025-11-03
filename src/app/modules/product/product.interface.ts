@@ -96,4 +96,5 @@ export interface IProduct {
   stock?: number;
   createdAt: Date;
   updatedAt: Date;
+  isFreeDelivery?: boolean;
 }
