@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { couponController } from "./coupon.controller";
 import { zodValidation } from "../../middleware/zodValidate";
-import { createCouponZodSchema } from "./coupon.validation";
+import { createCouponZodSchema, updateCouponZodSchema } from "./coupon.validation";
 
 export const couponRoutes = Router();
 
@@ -11,7 +11,14 @@ couponRoutes.post("/", zodValidation(createCouponZodSchema as any), couponContro
 // GET /api/v1/coupons - Get all coupons
 couponRoutes.get("/", couponController.getAllCoupons);
 
+// GET /api/v1/coupons/:id - Get single coupon by ID
+couponRoutes.get("/:id", couponController.getCouponById);
+
+// PATCH /api/v1/coupons/:id - Update coupon (all fields optional)
+couponRoutes.patch("/:id", zodValidation(updateCouponZodSchema as any), couponController.updateCoupon);
+
 export default couponRoutes;
+
 
 
 

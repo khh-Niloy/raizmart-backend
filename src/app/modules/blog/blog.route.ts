@@ -1,7 +1,29 @@
 import { Router } from "express";
 import { blogController } from "./blog.controller";
+import { zodValidation } from "../../middleware/zodValidate";
+import { createBlogZodSchema, updateBlogZodSchema } from "./blog.validation";
+import { multerUpload } from "../../config/multer.config";
 
 export const blogRoutes = Router();
 
-blogRoutes.post("/",  blogController.createBlog);
+// POST /api/v1/blogs - Create blog with FormData (includes thumbnail file)
+blogRoutes.post(
+  "/",
+  multerUpload.any(), // Handle any field names (title, category, content, tags, thumbnail)
+  zodValidation(createBlogZodSchema as any),
+  blogController.createBlog
+);
+
+// GET /api/v1/blogs - Get all blogs
 blogRoutes.get("/", blogController.getBlogs);
+
+// GET /api/v1/blogs/:id - Get single blog by ID
+blogRoutes.get("/:id", blogController.getBlogById);
+
+// PATCH /api/v1/blogs/:id - Update blog with FormData (optional thumbnail file)
+blogRoutes.patch(
+  "/:id",
+  multerUpload.any(), // Handle any field names (title, category, content, tags, thumbnail)
+  zodValidation(updateBlogZodSchema as any),
+  blogController.updateBlog
+);

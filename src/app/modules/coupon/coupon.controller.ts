@@ -19,10 +19,86 @@ const getAllCoupons = async (_req: Request, res: Response) => {
   }
 };
 
+const getCouponById = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const coupon = await couponServices.getCouponByIdService(id);
+    res.status(200).json({
+      success: true,
+      message: "Coupon fetched successfully",
+      data: coupon,
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 500;
+    res.status(statusCode).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
+const updateCoupon = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    // Zod validation middleware has already validated and transformed the data
+    // Build update payload - only include fields that are provided
+    const payload: Partial<any> = {};
+
+    if (req.body.code !== undefined) {
+      payload.code = req.body.code;
+    }
+
+    if (req.body.discountType !== undefined) {
+      payload.discountType = req.body.discountType;
+    }
+
+    if (req.body.discountValue !== undefined) {
+      payload.discountValue = req.body.discountValue;
+    }
+
+    if (req.body.startDate !== undefined) {
+      payload.startDate = req.body.startDate;
+    }
+
+    if (req.body.endDate !== undefined) {
+      payload.endDate = req.body.endDate;
+    }
+
+    if (req.body.description !== undefined) {
+      payload.description = req.body.description;
+    }
+
+    if (req.body.status !== undefined) {
+      payload.status = req.body.status;
+    }
+
+    // Update the coupon
+    const updatedCoupon = await couponServices.updateCouponService(id, payload);
+
+    res.status(200).json({
+      success: true,
+      message: "Coupon updated successfully",
+      data: updatedCoupon,
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 400;
+    res.status(statusCode).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
 export const couponController = {
   createCoupon,
   getAllCoupons,
+  getCouponById,
+  updateCoupon,
 };
+
 
 
 

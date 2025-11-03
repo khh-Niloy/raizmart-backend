@@ -1,5 +1,12 @@
 import { model, Schema } from "mongoose";
-import { IProduct, IVariant, IProductAttribute, IAttributeValue, Specification, TechAttributeTypes } from "./product.interface";
+import {
+  IProduct,
+  IVariant,
+  IProductAttribute,
+  IAttributeValue,
+  Specification,
+  TechAttributeTypes,
+} from "./product.interface";
 
 const attributeValueSchema = new Schema<IAttributeValue>(
   {
@@ -7,7 +14,7 @@ const attributeValueSchema = new Schema<IAttributeValue>(
     value: { type: String, required: true }, // "space-black", "256gb"
     colorCode: { type: String }, // Only for color attributes
     images: [{ type: String }], // Only for color attributes
-    isDefault: { type: Boolean, default: false }
+    isDefault: { type: Boolean, default: false },
   },
   {
     versionKey: false,
@@ -18,14 +25,14 @@ const attributeValueSchema = new Schema<IAttributeValue>(
 const productAttributeSchema = new Schema<IProductAttribute>(
   {
     name: { type: String, required: true }, // "Color", "Storage"
-    type: { 
-      type: String, 
+    type: {
+      type: String,
       enum: Object.values(TechAttributeTypes),
-      required: true 
+      required: true,
     },
     values: [attributeValueSchema],
     isRequired: { type: Boolean, default: true },
-    displayOrder: { type: Number, default: 0 }
+    displayOrder: { type: Number, default: 0 },
   },
   {
     versionKey: false,
@@ -36,13 +43,13 @@ const productAttributeSchema = new Schema<IProductAttribute>(
 const variantCombinationSchema = new Schema(
   {
     attributeName: { type: String, required: true },
-    attributeType: { 
-      type: String, 
+    attributeType: {
+      type: String,
       enum: Object.values(TechAttributeTypes),
-      required: true 
+      required: true,
     },
     attributeValue: { type: String, required: true },
-    attributeLabel: { type: String, required: true }
+    attributeLabel: { type: String, required: true },
   },
   {
     versionKey: false,
@@ -80,15 +87,30 @@ const productSchema = new Schema<IProduct>(
     name: { type: String, required: true },
     slug: { type: String, required: true, unique: true, lowercase: true },
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
-    subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
+    subCategory: {
+      type: Schema.Types.ObjectId,
+      ref: "Subcategory",
+      required: true,
+    },
     subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
     // Optional: additional category/subcategory associations
     categoryAssignments: [
       new Schema(
         {
-          category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
-          subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
-          subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
+          category: {
+            type: Schema.Types.ObjectId,
+            ref: "Category",
+            required: true,
+          },
+          subCategory: {
+            type: Schema.Types.ObjectId,
+            ref: "Subcategory",
+            required: true,
+          },
+          subSubCategory: {
+            type: Schema.Types.ObjectId,
+            ref: "SubSubCategory",
+          },
         },
         { _id: false, versionKey: false }
       ),
@@ -124,7 +146,7 @@ const productSchema = new Schema<IProduct>(
 // Indexes to support queries on categoryAssignments
 // productSchema.index({ "categoryAssignments.category": 1 });
 // productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1 });
-// productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1, "categoryAssignments.subSubCategory": 1 }); 
+// productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1, "categoryAssignments.subSubCategory": 1 });
 // productSchema.index({ brand: 1 });
 // productSchema.index({ name: 1 });
 

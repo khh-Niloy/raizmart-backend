@@ -6,9 +6,19 @@ import { JwtPayload } from "jsonwebtoken";
 const userLoginService = async (playLoad: Partial<IUser>) => {
     console.log(playLoad)
     
-  const { email, password } = playLoad;
+  const { email, phone, password } = playLoad;
 
-  const user = await User.findOne({ email });
+  if (!email && !phone) {
+    throw new Error("email or phone is required");
+  }
+
+  const user = await User.findOne(
+    email && phone
+      ? { $or: [{ email }, { phone }] }
+      : email
+      ? { email }
+      : { phone }
+  );
   // console.log(user);
 
   if (!user) {
@@ -31,6 +41,7 @@ const userLoginService = async (playLoad: Partial<IUser>) => {
   const jwtPayload = {
     userId: user._id,
     email: user.email,
+    phone: user.phone,
     role: user.role,
   };
 

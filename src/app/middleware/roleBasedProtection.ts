@@ -18,7 +18,8 @@ export const roleBasedProtection =
       envVars.JWT_ACCESS_SECRET
     ) as JwtPayload;
 
-    const user = await User.findOne({ email: userInfoJWTAccessToken.email });
+    // Prefer userId to avoid relying on optional identifiers like email/phone
+    const user = await User.findById(userInfoJWTAccessToken.userId);
 
     if (!user) {
       throw new Error("user found!");
