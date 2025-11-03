@@ -2,7 +2,7 @@ import { Router } from "express";
 import { productController } from "./product.controller";
 import { multerUpload } from "../../config/multer.config";
 import { zodValidation } from "../../middleware/zodValidate";
-import { createProductZodSchema } from "./product.validation";
+import { createProductZodSchema, updateProductZodSchema } from "./product.validation";
 
 export const productRoutes = Router();
 
@@ -36,6 +36,7 @@ productRoutes.get("/:id", productController.getProductById);
 productRoutes.patch(
   "/:id",
   multerUpload.any(), // Handle any field names for variants
+  zodValidation(updateProductZodSchema), // Validate update data
   productController.updateProduct
 );
 

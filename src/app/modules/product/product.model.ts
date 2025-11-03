@@ -82,6 +82,17 @@ const productSchema = new Schema<IProduct>(
     category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
     subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
     subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
+    // Optional: additional category/subcategory associations
+    categoryAssignments: [
+      new Schema(
+        {
+          category: { type: Schema.Types.ObjectId, ref: "Category", required: true },
+          subCategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
+          subSubCategory: { type: Schema.Types.ObjectId, ref: "SubSubCategory" },
+        },
+        { _id: false, versionKey: false }
+      ),
+    ],
     searchTags: [{ type: String, trim: true }],
     brand: { type: Schema.Types.ObjectId, ref: "Brand" },
     description: { type: Schema.Types.Mixed },
@@ -90,6 +101,15 @@ const productSchema = new Schema<IProduct>(
     specifications: [specificationSchema],
     status: { type: String, enum: ["active", "inactive"], default: "active" },
     isFeatured: { type: Boolean, default: false },
+    // Product-level gallery images
+    images: [{ type: String }],
+    // Description image for product description section
+    descriptionImage: { type: String },
+    // Video link for product video
+    video: { type: String },
+    // Optional simple pricing without variants/attributes
+    price: { type: Number },
+    stock: { type: Number },
   },
   {
     timestamps: true,
@@ -98,10 +118,14 @@ const productSchema = new Schema<IProduct>(
 );
 
 // Indexes for category filtering
-productSchema.index({ category: 1 });
-productSchema.index({ category: 1, subCategory: 1 });
-productSchema.index({ category: 1, subCategory: 1, subSubCategory: 1 });
-productSchema.index({ brand: 1 });
-productSchema.index({ name: 1 });
+// productSchema.index({ category: 1 });
+// productSchema.index({ category: 1, subCategory: 1 });
+// productSchema.index({ category: 1, subCategory: 1, subSubCategory: 1 });
+// Indexes to support queries on categoryAssignments
+// productSchema.index({ "categoryAssignments.category": 1 });
+// productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1 });
+// productSchema.index({ "categoryAssignments.category": 1, "categoryAssignments.subCategory": 1, "categoryAssignments.subSubCategory": 1 }); 
+// productSchema.index({ brand: 1 });
+// productSchema.index({ name: 1 });
 
 export const Product = model<IProduct>("Product", productSchema);

@@ -1,8 +1,4 @@
-import {
-  IProduct,
-  IVariant,
-  ICreateVariant,
-} from "./product.interface";
+import { IProduct, IVariant, ICreateVariant } from "./product.interface";
 import { Product } from "./product.model";
 import { generateSlug } from "../../utils/slug";
 import { Types } from "mongoose";
@@ -12,7 +8,6 @@ import { parsePagination, buildMeta } from "../../utils/pagination";
 import { Category } from "../category/category.model";
 import { Subcategory } from "../subcategory/subcategory.model";
 import { SubSubCategory } from "../subSubCategory/subSubCategory.model";
-
 
 const createProductService = async (
   body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
@@ -27,13 +22,46 @@ const createProductService = async (
     : [];
 
   const brand = body?.brand ? new Types.ObjectId(body?.brand) : null;
-  const category = body?.category ? new Types.ObjectId(body?.category) : null;
-  const subCategory = body?.subCategory
+  let category = body?.category ? new Types.ObjectId(body?.category) : null;
+  let subCategory = body?.subCategory
     ? new Types.ObjectId(body?.subCategory)
     : null;
-  const subSubCategory = body?.subSubCategory
+  let subSubCategory = body?.subSubCategory
     ? new Types.ObjectId(body?.subSubCategory)
     : null;
+
+  // Optional: support multiple category mappings
+  let categoryAssignments:
+    | {
+        category: Types.ObjectId;
+        subCategory: Types.ObjectId;
+        subSubCategory?: Types.ObjectId;
+      }[]
+    | undefined;
+  const incomingAssignments = (body as any)?.categoryAssignments as
+    | any[]
+    | undefined;
+  if (
+    incomingAssignments &&
+    Array.isArray(incomingAssignments) &&
+    incomingAssignments.length > 0
+  ) {
+    categoryAssignments = incomingAssignments.map((m) => ({
+      category: new Types.ObjectId(m.category),
+      subCategory: new Types.ObjectId(m.subCategory),
+      subSubCategory: m?.subSubCategory
+        ? new Types.ObjectId(m.subSubCategory)
+        : undefined,
+    }));
+
+    // Derive primary category fields from first mapping if not explicitly provided
+    if (!category && categoryAssignments[0]?.category)
+      category = categoryAssignments[0].category;
+    if (!subCategory && categoryAssignments[0]?.subCategory)
+      subCategory = categoryAssignments[0].subCategory;
+    if (!subSubCategory && categoryAssignments[0]?.subSubCategory)
+      subSubCategory = categoryAssignments[0].subSubCategory;
+  }
 
   // Process attributes and handle image uploads
   const processedAttributes = processAttributeImages(
@@ -41,10 +69,41 @@ const createProductService = async (
     files
   );
 
-  // Create variants manually from provided selections
+  // Collect product-level gallery images from files with fieldname starting with 'gallery'
+  const galleryImages = (files || [])
+    .filter((f) =>
+      f.fieldname === "gallery" ||
+      f.fieldname?.startsWith?.("gallery") ||
+      f.fieldname === "galleryImages" ||
+      f.fieldname?.startsWith?.("galleryImages")
+    )
+    .map((f) => f.path);
+
+  // Collect description image from files with fieldname 'descriptionImage'
+  const descriptionImageFile = (files || []).find(
+    (f) =>
+      f.fieldname === "descriptionImage" ||
+      f.fieldname === "description_image"
+  );
+  const descriptionImage = descriptionImageFile?.path || undefined;
+
+  // Get video link from body (allow empty string to clear video)
+  const video = (body as any)?.video && (body as any).video.trim() !== "" 
+    ? (body as any).video 
+    : undefined;
+
+  // Create variants manually from provided selections (safely parse multipart strings)
   const manualVariants: IVariant[] = [];
-  if (body.manualVariants && body.manualVariants.length > 0) {
-    body.manualVariants.forEach((variantData) => {
+  let incomingManual: any = (body as any)?.manualVariants;
+  if (typeof incomingManual === "string") {
+    try {
+      incomingManual = JSON.parse(incomingManual);
+    } catch (_e) {
+      incomingManual = [];
+    }
+  }
+  if (Array.isArray(incomingManual) && incomingManual.length > 0) {
+    incomingManual.forEach((variantData: any) => {
       const variant = createVariantFromSelections(
         body.name || "",
         processedAttributes,
@@ -52,6 +111,23 @@ const createProductService = async (
       );
       manualVariants.push(variant);
     });
+  }
+
+  // If no manual variants provided and simple price/stock present, create a simple variant
+  if (manualVariants.length === 0 && (body as any)?.price !== undefined) {
+    const simplePrice = Number((body as any).price);
+    const simpleStock = (body as any).stock !== undefined ? Number((body as any).stock) : 0;
+    if (!Number.isNaN(simplePrice)) {
+      const random = Math.floor(1000 + Math.random() * 9000);
+      const sku = `${slug.substring(0, 3).toUpperCase()}-SMP-${random}`;
+      manualVariants.push({
+        sku,
+        attributeCombination: [],
+        finalPrice: simplePrice,
+        stock: Number.isNaN(simpleStock) ? 0 : simpleStock,
+        isActive: true,
+      });
+    }
   }
 
   const payload = {
@@ -64,10 +140,19 @@ const createProductService = async (
     category: category,
     subCategory: subCategory,
     subSubCategory: subSubCategory,
+    categoryAssignments,
+    images: galleryImages,
+    descriptionImage: descriptionImage,
+    video: video,
+    // persist simple fields too (optional)
+    price: (body as any)?.price !== undefined ? Number((body as any).price) : undefined,
+    stock: (body as any)?.stock !== undefined ? Number((body as any).stock) : undefined,
   };
 
   // Remove manualVariants from payload as it's not part of IProduct
   delete (payload as any).manualVariants;
+
+  console.log("payload", payload);
 
   const product = await Product.create(payload);
   return product;
@@ -112,7 +197,11 @@ type SlugQuery = {
 };
 
 const getProductsBySlugsService = async (query: SlugQuery) => {
-  const { category: categorySlug, subcategory: subcategorySlug, subsubcategory: subSubCategorySlug } = query;
+  const {
+    category: categorySlug,
+    subcategory: subcategorySlug,
+    subsubcategory: subSubCategorySlug,
+  } = query;
 
   const { page, limit, skip, sort } = parsePagination(query);
 
@@ -131,48 +220,85 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
       throw err;
     }
     categoryId = category._id as unknown as Types.ObjectId;
-    context.category = { _id: category._id, name: category.name, slug: category.slug };
+    context.category = {
+      _id: category._id,
+      name: category.name,
+      slug: category.slug,
+    };
   }
 
   if (subcategorySlug) {
-    const subcategory = await Subcategory.findOne({ slug: subcategorySlug }).lean();
+    // Resolve subcategory; if categoryId is known, scope by it to disambiguate same slug under different categories
+    const subcategory = await Subcategory.findOne(
+      categoryId
+        ? { slug: subcategorySlug, category: categoryId }
+        : { slug: subcategorySlug }
+    ).lean();
     if (!subcategory) {
       const err: any = new Error("Subcategory not found");
       err.status = 404;
       throw err;
     }
-    if (categoryId && String(subcategory.category) !== String(categoryId)) {
-      const err: any = new Error("Subcategory does not belong to category");
-      err.status = 400;
-      throw err;
-    }
+    // If provided category slug doesn't own this subcategory, don't throw.
+    // We still allow matching through categoryAssignments later.
     subcategoryId = subcategory._id as unknown as Types.ObjectId;
-    if (!categoryId) categoryId = subcategory.category as unknown as Types.ObjectId;
-    context.subcategory = { _id: subcategory._id, name: subcategory.name, slug: subcategory.slug };
+    if (!categoryId)
+      categoryId = subcategory.category as unknown as Types.ObjectId;
+    context.subcategory = {
+      _id: subcategory._id,
+      name: subcategory.name,
+      slug: subcategory.slug,
+    };
   }
 
   if (subSubCategorySlug) {
-    const subSubCategory = await SubSubCategory.findOne({ slug: subSubCategorySlug }).lean();
+    // Resolve sub-subcategory; if subcategoryId is known, scope by it to disambiguate
+    const subSubCategory = await SubSubCategory.findOne(
+      subcategoryId
+        ? { slug: subSubCategorySlug, subcategory: subcategoryId }
+        : { slug: subSubCategorySlug }
+    ).lean();
     if (!subSubCategory) {
       const err: any = new Error("SubSubCategory not found");
       err.status = 404;
       throw err;
     }
-    if (subcategoryId && String(subSubCategory.subcategory) !== String(subcategoryId)) {
-      const err: any = new Error("SubSubCategory does not belong to subcategory");
-      err.status = 400;
-      throw err;
-    }
+    // Similarly, don't throw on hierarchy mismatch; assignments filter can still match.
     subSubCategoryId = subSubCategory._id as unknown as Types.ObjectId;
-    if (!subcategoryId) subcategoryId = subSubCategory.subcategory as unknown as Types.ObjectId;
-    context.subSubCategory = { _id: subSubCategory._id, name: subSubCategory.name, slug: subSubCategory.slug };
+    if (!subcategoryId)
+      subcategoryId = subSubCategory.subcategory as unknown as Types.ObjectId;
+    context.subSubCategory = {
+      _id: subSubCategory._id,
+      name: subSubCategory.name,
+      slug: subSubCategory.slug,
+    };
   }
 
-  // Build product filter by specificity
+  // Build product filter by specificity across primary fields OR categoryAssignments
   const filter: any = {};
-  if (categoryId) filter.category = categoryId;
-  if (subcategoryId) filter.subCategory = subcategoryId;
-  if (subSubCategoryId) filter.subSubCategory = subSubCategoryId;
+  const or: any[] = [];
+
+  if (categoryId || subcategoryId || subSubCategoryId) {
+    // Primary path
+    const primary: any = {};
+    if (categoryId) primary.category = categoryId;
+    if (subcategoryId) primary.subCategory = subcategoryId;
+    if (subSubCategoryId) primary.subSubCategory = subSubCategoryId;
+    or.push(primary);
+
+    // categoryAssignments path
+    const mapped: any = {};
+    if (categoryId) mapped["categoryAssignments.category"] = categoryId;
+    if (subcategoryId)
+      mapped["categoryAssignments.subCategory"] = subcategoryId;
+    if (subSubCategoryId)
+      mapped["categoryAssignments.subSubCategory"] = subSubCategoryId;
+    or.push(mapped);
+  }
+
+  if (or.length > 0) {
+    filter.$or = or;
+  }
 
   const [items, total] = await Promise.all([
     Product.find(filter)
@@ -279,62 +405,207 @@ const updateProductService = async (
     throw new Error("Product not found");
   }
 
-  // Process attributes and handle image uploads if files are provided
-  let processedAttributes = product.attributes;
-  if (files && files.length > 0) {
+  // Handle slug regeneration if name is updated
+  let slug = product.slug;
+  if (body.name && body.name !== product.name) {
+    slug = generateSlug(body.name);
+  }
+
+  // Handle search tags update
+  let searchTags = product.searchTags;
+  if (body?.searchTags !== undefined) {
+    if (typeof body.searchTags === "string") {
+      const tagsString = body.searchTags as string;
+      searchTags = tagsString
+        .split(",")
+        .map((tag: string) => tag.trim())
+        .filter((tag: string) => tag.length > 0);
+    } else if (Array.isArray(body.searchTags)) {
+      searchTags = body.searchTags;
+    }
+  }
+
+  // Handle attributes update - replace if provided, otherwise keep existing
+  let processedAttributes = body.attributes !== undefined 
+    ? body.attributes 
+    : product.attributes;
+  
+  // Process attribute images if files are provided
+  if (files && files.length > 0 && processedAttributes.length > 0) {
     processedAttributes = processAttributeImages(
-      body.attributes || product.attributes,
+      processedAttributes,
       files
     );
   }
 
-  // Handle manual variants if provided
+  // Handle variants update
   let updatedVariants = product.variants;
-  if (body.manualVariants && body.manualVariants.length > 0) {
-    const manualVariants: IVariant[] = [];
-    body.manualVariants.forEach((variantData) => {
-      const variant = createVariantFromSelections(
-        body.name || product.name,
-        processedAttributes,
-        variantData
-      );
-      manualVariants.push(variant);
-    });
-    updatedVariants = [...product.variants, ...manualVariants];
+  
+  // If manualVariants are provided, replace existing variants
+  if (body.manualVariants !== undefined) {
+    if (Array.isArray(body.manualVariants) && body.manualVariants.length > 0) {
+      const manualVariants: IVariant[] = [];
+      body.manualVariants.forEach((variantData) => {
+        const variant = createVariantFromSelections(
+          body.name || product.name,
+          processedAttributes,
+          variantData
+        );
+        manualVariants.push(variant);
+      });
+      updatedVariants = manualVariants; // Replace, don't append
+    } else if (Array.isArray(body.manualVariants) && body.manualVariants.length === 0) {
+      // Empty array means clear all variants
+      updatedVariants = [];
+    }
   }
 
-  // Handle search tags
-  const searchTags = body?.searchTags
-    ? (body.searchTags as unknown as string)
-        .split(",")
-        .map((tag: string) => tag.trim())
-    : product.searchTags;
+  // If no variants exist and simple price/stock provided, create a simple variant
+  if (updatedVariants.length === 0 && (body as any)?.price !== undefined) {
+    const simplePrice = Number((body as any).price);
+    const simpleStock = (body as any).stock !== undefined ? Number((body as any).stock) : 0;
+    if (!Number.isNaN(simplePrice)) {
+      const random = Math.floor(1000 + Math.random() * 9000);
+      const currentSlug = slug || product.slug || "PRD";
+      const sku = `${currentSlug.substring(0, 3).toUpperCase()}-SMP-${random}`;
+      updatedVariants = [{
+        sku,
+        attributeCombination: [],
+        finalPrice: simplePrice,
+        stock: Number.isNaN(simpleStock) ? 0 : simpleStock,
+        isActive: true,
+      }];
+    }
+  }
 
-  // Handle ObjectId conversions
-  const brand = body?.brand ? new Types.ObjectId(body?.brand) : product.brand;
-  const category = body?.category
-    ? new Types.ObjectId(body?.category)
+  // Handle ObjectId conversions - only update if provided
+  const brand = body?.brand !== undefined 
+    ? (body.brand ? new Types.ObjectId(body.brand) : null)
+    : product.brand;
+  
+  let category = body?.category !== undefined
+    ? new Types.ObjectId(body.category)
     : product.category;
-  const subCategory = body?.subCategory
-    ? new Types.ObjectId(body?.subCategory)
+  
+  let subCategory = body?.subCategory !== undefined
+    ? new Types.ObjectId(body.subCategory)
     : product.subCategory;
-  const subSubCategory = body?.subSubCategory
-    ? new Types.ObjectId(body?.subSubCategory)
+  
+  let subSubCategory = body?.subSubCategory !== undefined
+    ? (body.subSubCategory ? new Types.ObjectId(body.subSubCategory) : undefined)
     : product.subSubCategory;
 
-  const updateData = {
-    ...body,
-    attributes: processedAttributes,
-    variants: updatedVariants,
-    searchTags: searchTags,
-    brand: brand,
-    category: category,
-    subCategory: subCategory,
-    subSubCategory: subSubCategory,
-  };
+  // Handle categoryAssignments if provided
+  let categoryAssignments = product.categoryAssignments as any;
+  const incomingAssignments = (body as any)?.categoryAssignments;
+  if (incomingAssignments !== undefined) {
+    if (Array.isArray(incomingAssignments) && incomingAssignments.length > 0) {
+      categoryAssignments = incomingAssignments.map((m: any) => ({
+        category: new Types.ObjectId(m.category),
+        subCategory: new Types.ObjectId(m.subCategory),
+        subSubCategory: m?.subSubCategory
+          ? new Types.ObjectId(m.subSubCategory)
+          : undefined,
+      }));
+      // Derive primary category fields from first mapping if not explicitly provided
+      if (body?.category === undefined && categoryAssignments[0]?.category) {
+        category = categoryAssignments[0].category;
+      }
+      if (body?.subCategory === undefined && categoryAssignments[0]?.subCategory) {
+        subCategory = categoryAssignments[0].subCategory;
+      }
+      if (body?.subSubCategory === undefined && categoryAssignments[0]?.subSubCategory) {
+        subSubCategory = categoryAssignments[0].subSubCategory;
+      }
+    } else if (Array.isArray(incomingAssignments) && incomingAssignments.length === 0) {
+      // Empty array means clear assignments
+      categoryAssignments = undefined;
+    }
+  }
 
-  // Remove manualVariants from updateData as it's not part of IProduct
-  delete (updateData as any).manualVariants;
+  // Handle gallery images - replace if new ones uploaded, otherwise keep existing
+  let galleryImages = product.images;
+  const newGalleryFiles = (files || []).filter((f) =>
+    f.fieldname === "gallery" ||
+    f.fieldname?.startsWith?.("gallery") ||
+    f.fieldname === "galleryImages" ||
+    f.fieldname?.startsWith?.("galleryImages")
+  );
+  if (newGalleryFiles.length > 0) {
+    galleryImages = newGalleryFiles.map((f) => f.path);
+  }
+
+  // Handle description image update
+  let descriptionImage = product.descriptionImage;
+  const descriptionImageFile = (files || []).find(
+    (f) =>
+      f.fieldname === "descriptionImage" ||
+      f.fieldname === "description_image"
+  );
+  if (descriptionImageFile) {
+    descriptionImage = descriptionImageFile.path;
+  } else if ((body as any)?.descriptionImage !== undefined) {
+    // Allow clearing description image by sending empty string
+    descriptionImage = (body as any).descriptionImage && (body as any).descriptionImage.trim() !== ""
+      ? (body as any).descriptionImage
+      : undefined;
+  }
+
+  // Handle video link update (allow empty string to clear video)
+  let video = product.video;
+  if ((body as any)?.video !== undefined) {
+    video = (body as any).video && (body as any).video.trim() !== "" 
+      ? (body as any).video 
+      : undefined;
+  }
+
+  // Handle simple price/stock - only update if provided
+  let price = product.price;
+  let stock = product.stock;
+  if ((body as any)?.price !== undefined) {
+    price = (body as any).price !== null && (body as any).price !== "" 
+      ? Number((body as any).price) 
+      : undefined;
+  }
+  if ((body as any)?.stock !== undefined) {
+    stock = (body as any).stock !== null && (body as any).stock !== "" 
+      ? Number((body as any).stock) 
+      : undefined;
+  }
+
+  // Build update data object - only include fields that should be updated
+  const updateData: any = {};
+
+  // Always include these if they were calculated
+  if (body.name !== undefined) updateData.name = body.name;
+  if (slug !== product.slug) updateData.slug = slug;
+  if (searchTags !== product.searchTags) updateData.searchTags = searchTags;
+  if (body.description !== undefined) updateData.description = body.description;
+  if (body.attributes !== undefined) updateData.attributes = processedAttributes;
+  if (body.manualVariants !== undefined) updateData.variants = updatedVariants;
+  if (body.specifications !== undefined) updateData.specifications = body.specifications;
+  if (body.status !== undefined) updateData.status = body.status;
+  if (body.isFeatured !== undefined) updateData.isFeatured = body.isFeatured;
+
+  // Category fields
+  if (body.category !== undefined) updateData.category = category;
+  if (body.subCategory !== undefined) updateData.subCategory = subCategory;
+  if (body.subSubCategory !== undefined) updateData.subSubCategory = subSubCategory;
+  if (incomingAssignments !== undefined) updateData.categoryAssignments = categoryAssignments;
+
+  // Reference fields
+  if (body.brand !== undefined) updateData.brand = brand;
+
+  // Image and media fields
+  if (newGalleryFiles.length > 0 || body.images !== undefined) updateData.images = galleryImages;
+  if (descriptionImageFile || (body as any)?.descriptionImage !== undefined) {
+    updateData.descriptionImage = descriptionImage;
+  }
+  if ((body as any)?.video !== undefined) updateData.video = video;
+
+  // Simple price/stock
+  if ((body as any)?.price !== undefined) updateData.price = price;
+  if ((body as any)?.stock !== undefined) updateData.stock = stock;
 
   const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
     new: true,
@@ -342,6 +613,7 @@ const updateProductService = async (
   })
     .populate("category")
     .populate("subCategory")
+    .populate("subSubCategory")
     .populate("brand");
 
   return updatedProduct;

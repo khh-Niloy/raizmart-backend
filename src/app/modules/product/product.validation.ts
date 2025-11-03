@@ -48,19 +48,50 @@ export const createProductZodSchema = z.object({
   category: z.string().min(1, "Category is required"),
   subCategory: z.string().min(1, "Subcategory is required"),
   subSubCategory: z.string().optional(),
+  // Optional: JSON string of array of { category, subCategory, subSubCategory? }
+  categoryAssignments: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((item: any, index: number) => {
+          if (!item?.category || !item?.subCategory) {
+            throw new Error(`categoryAssignments[${index}] missing category or subCategory`);
+          }
+          return {
+            category: String(item.category),
+            subCategory: String(item.subCategory),
+            subSubCategory: item?.subSubCategory ? String(item.subSubCategory) : undefined,
+          };
+        });
+      } catch (e: any) {
+        return [];
+      }
+    })
+    .optional(),
   searchTags: z.string().optional(),
   brand: z.string().optional(),
   description: z.any().optional(),
-  attributes: z.array(productAttributeSchema).min(1, "At least one attribute is required"),
+  // Allow creating a product without attributes; accept either JSON string or array
+  attributes: z
+    .any()
+    .transform((val) => {
+      try {
+        const parsed = typeof val === "string" ? JSON.parse(val) : val;
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((attr: any) => productAttributeSchema.parse(attr));
+      } catch (_e) {
+        return [];
+      }
+    })
+    .optional(),
   manualVariants: z
     .string()
     .transform((val) => {
       try {
         const parsed = JSON.parse(val);
-        if (!Array.isArray(parsed)) {
-          throw new Error(`manualVariants must be an array, got ${typeof parsed}`);
-        }
-        
+        if (!Array.isArray(parsed)) return [];
         // Validate each variant against the schema
         return parsed.map((variant: any, index: number) => {
           try {
@@ -69,28 +100,151 @@ export const createProductZodSchema = z.object({
             throw new Error(`Invalid variant at index ${index}: ${error.message}`);
           }
         });
-      } catch (e: any) {
-        throw new Error(`Invalid manualVariants JSON format: ${e.message}`);
+      } catch (_e: any) {
+        return [];
       }
     })
-    .refine((val) => Array.isArray(val) && val.length > 0, {
-      message: "At least one variant is required"
-    }),
+    .optional()
+    .default("[]" as unknown as any),
   specifications: z
     .string()
     .transform((val) => {
       try {
         const parsed = JSON.parse(val);
-        if (!Array.isArray(parsed)) {
-          return [];
-        }
+        if (!Array.isArray(parsed)) return [];
         return parsed.map((spec: any) => specificationSchema.parse(spec));
-      } catch (e) {
+      } catch (_e) {
         return [];
       }
     })
-    .refine((val) => Array.isArray(val) && val.length > 0, {
-      message: "At least one specification is required"
-    }),
+    .optional()
+    .default("[]" as unknown as any),
+  // Optional simple price/stock when no variants are used (accept string numbers for multipart)
+  price: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "price must be a non-negative number",
+    })
+    .optional(),
+  stock: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "stock must be a non-negative number",
+    })
+    .optional(),
   status: z.enum(["active", "inactive"]).optional(),
+  // Video link validation (URL format)
+  video: z
+    .union([z.string().url("Video must be a valid URL"), z.literal("")])
+    .optional(), // Allow empty string to clear video
+});
+
+// Update Product Schema - All fields optional for partial updates
+export const updateProductZodSchema = z.object({
+  name: z.string().min(1, "Product name must be at least 1 character").optional(),
+  category: z.string().min(1, "Category is required").optional(),
+  subCategory: z.string().min(1, "Subcategory is required").optional(),
+  subSubCategory: z.string().optional(),
+  // Optional: JSON string of array of { category, subCategory, subSubCategory? }
+  categoryAssignments: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((item: any, index: number) => {
+          if (!item?.category || !item?.subCategory) {
+            throw new Error(`categoryAssignments[${index}] missing category or subCategory`);
+          }
+          return {
+            category: String(item.category),
+            subCategory: String(item.subCategory),
+            subSubCategory: item?.subSubCategory ? String(item.subSubCategory) : undefined,
+          };
+        });
+      } catch (e: any) {
+        return [];
+      }
+    })
+    .optional(),
+  searchTags: z.string().optional(),
+  brand: z.string().optional(),
+  description: z.any().optional(),
+  // Allow updating attributes; accept either JSON string or array
+  attributes: z
+    .any()
+    .transform((val) => {
+      try {
+        const parsed = typeof val === "string" ? JSON.parse(val) : val;
+        if (!Array.isArray(parsed)) return undefined;
+        return parsed.map((attr: any) => productAttributeSchema.parse(attr));
+      } catch (_e) {
+        return undefined;
+      }
+    })
+    .optional(),
+  manualVariants: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) return undefined;
+        // Validate each variant against the schema
+        return parsed.map((variant: any, index: number) => {
+          try {
+            return manualVariantSchema.parse(variant);
+          } catch (error: any) {
+            throw new Error(`Invalid variant at index ${index}: ${error.message}`);
+          }
+        });
+      } catch (_e: any) {
+        return undefined;
+      }
+    })
+    .optional(),
+  specifications: z
+    .string()
+    .transform((val) => {
+      try {
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) return undefined;
+        return parsed.map((spec: any) => specificationSchema.parse(spec));
+      } catch (_e) {
+        return undefined;
+      }
+    })
+    .optional(),
+  // Optional simple price/stock when no variants are used (accept string numbers for multipart)
+  price: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "price must be a non-negative number",
+    })
+    .optional(),
+  stock: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "stock must be a non-negative number",
+    })
+    .optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  // Video link validation (URL format)
+  video: z
+    .union([z.string().url("Video must be a valid URL"), z.literal("")])
+    .optional(), // Allow empty string to clear video
+  // Description image path (can be set directly or via file upload)
+  descriptionImage: z.string().optional(),
+  isFeatured: z
+    .union([z.string(), z.boolean()])
+    .transform((val) => {
+      if (typeof val === "string") {
+        return val === "true" || val === "1";
+      }
+      return val;
+    })
+    .optional(),
 });

@@ -13,7 +13,8 @@ export enum TechAttributeTypes {
   CAPACITY = "capacity",
   REGION = "region",
   NETWORK = "network",
-  TYPE = "type"
+  TYPE = "type",
+  SIM = "sim"
 }
 
 // Attribute value interface (for attribute pool)
@@ -70,6 +71,12 @@ export interface IProduct {
   category: Types.ObjectId;
   subCategory: Types.ObjectId;
   subSubCategory?: Types.ObjectId;
+  // Optional: allow multiple category/subcategory associations
+  categoryAssignments?: {
+    category: Types.ObjectId;
+    subCategory: Types.ObjectId;
+    subSubCategory?: Types.ObjectId;
+  }[];
   searchTags: string[];
   brand?: Types.ObjectId;
   description: any; // EditorJS JSON structure
@@ -78,6 +85,15 @@ export interface IProduct {
   specifications: Specification[];
   status: "active" | "inactive";
   isFeatured?: boolean; // Featured product flag
+  // Product-level gallery images (separate from attribute-bound images)
+  images?: string[];
+  // Description image for product description section
+  descriptionImage?: string;
+  // Video link for product video
+  video?: string;
+  // Optional simple pricing without variants/attributes
+  price?: number;
+  stock?: number;
   createdAt: Date;
   updatedAt: Date;
 }

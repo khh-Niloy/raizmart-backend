@@ -3,7 +3,7 @@ import { SubSubCategory } from "./subSubCategory.model";
 import { generateSlug } from "../../utils/slug";
 
 const createSubSubCategoryService = async (payload: Partial<ISubSubCategory>) => {
-  const { name, subcategory } = payload;
+  const { name, subcategory, image } = payload;
   if (!name || !subcategory) {
     throw new Error("name and subcategory are required");
   }
@@ -20,6 +20,7 @@ const createSubSubCategoryService = async (payload: Partial<ISubSubCategory>) =>
     name, 
     slug, 
     subcategory,
+    image,
     isActive: payload.isActive ?? true 
   });
   return subSubCategory;
