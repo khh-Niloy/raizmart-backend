@@ -3,15 +3,28 @@ import { User } from "./user.model";
 import { jwtServices } from "../../utils/jwt";
 
 const createUserService = async (playLoad: Partial<IUser>) => {
-  const { email, password, confirmPassword, name } = playLoad;
+  const { email, phone, password, confirmPassword, name } = playLoad;
 
   if (password !== confirmPassword) {
     throw new Error("Password and confirm password do not match");
   }
 
-  const isUserExist = await User.findOne({ email });
-  if (isUserExist) {
-    throw new Error("User already exist");
+  if (!email && !phone) {
+    throw new Error("Either email or phone is required");
+  }
+
+  if (email) {
+    const isEmailExist = await User.findOne({ email });
+    if (isEmailExist) {
+      throw new Error("User already exist with this email");
+    }
+  }
+
+  if (phone) {
+    const isPhoneExist = await User.findOne({ phone });
+    if (isPhoneExist) {
+      throw new Error("User already exist with this phone");
+    }
   }
 
   const hashedPassword = await jwtServices.generateHashedPass(
@@ -20,19 +33,23 @@ const createUserService = async (playLoad: Partial<IUser>) => {
 
   const authProvider: IauthProvider = {
     provider: "credential",
-    providerId: email as string,
+    providerId: (email || phone) as string,
   };
+  console.log(authProvider);
 
   const newCreatedUser = await User.create({
     email,
+    phone,
     password: hashedPassword,
     name,
     auths: [authProvider],
   });
-  
+
+  console.log(newCreatedUser);
   const jwtPayload = {
     userId: newCreatedUser._id,
     email: newCreatedUser.email,
+    phone: newCreatedUser.phone,
     role: newCreatedUser.role,
   };
 
