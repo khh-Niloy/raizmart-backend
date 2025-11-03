@@ -132,6 +132,7 @@ const productSchema = new Schema<IProduct>(
     // Optional simple pricing without variants/attributes
     price: { type: Number },
     stock: { type: Number },
+    isFreeDelivery: { type: Boolean, default: false },
   },
   {
     timestamps: true,

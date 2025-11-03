@@ -100,6 +100,25 @@ const toggleFeatured = async (req: Request, res: Response) => {
   }
 };
 
+const toggleFreeDelivery = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isFreeDelivery } = req.body;
+
+    const product = await productServices.toggleFreeDeliveryService(id, isFreeDelivery);
+    res.status(200).json({
+      success: true,
+      message: `Product ${isFreeDelivery ? 'set to' : 'unset from'} free delivery successfully`,
+      data: product,
+    });
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to toggle free delivery status",
+    });
+  }
+};
+
 const getProductsBySlugs = async (req: Request, res: Response) => {
   try {
     const data = await productServices.getProductsBySlugsService({
@@ -172,5 +191,6 @@ export const productController = {
   getProductById,
   updateProduct,
   toggleFeatured,
+  toggleFreeDelivery,
   getAllProductsStock,
 };

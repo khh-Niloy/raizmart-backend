@@ -606,6 +606,8 @@ const updateProductService = async (
   // Simple price/stock
   if ((body as any)?.price !== undefined) updateData.price = price;
   if ((body as any)?.stock !== undefined) updateData.stock = stock;
+  // Flags
+  if ((body as any)?.isFreeDelivery !== undefined) updateData.isFreeDelivery = (body as any).isFreeDelivery as boolean;
 
   const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
     new: true,
@@ -623,6 +625,23 @@ const toggleFeaturedService = async (id: string, isFeatured: boolean) => {
   const product = await Product.findByIdAndUpdate(
     id,
     { isFeatured },
+    { new: true, runValidators: true }
+  )
+    .populate("category")
+    .populate("subCategory")
+    .populate("brand");
+
+  if (!product) {
+    throw new Error("Product not found");
+  }
+
+  return product;
+};
+
+const toggleFreeDeliveryService = async (id: string, isFreeDelivery: boolean) => {
+  const product = await Product.findByIdAndUpdate(
+    id,
+    { isFreeDelivery },
     { new: true, runValidators: true }
   )
     .populate("category")
@@ -725,5 +744,6 @@ export const productServices = {
   getProductBySlugService,
   updateProductService,
   toggleFeaturedService,
+  toggleFreeDeliveryService,
   getAllProductsStockService,
 };

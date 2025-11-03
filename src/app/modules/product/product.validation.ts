@@ -247,4 +247,13 @@ export const updateProductZodSchema = z.object({
       return val;
     })
     .optional(),
+  isFreeDelivery: z
+    .union([z.string(), z.boolean()])
+    .transform((val) => {
+      if (typeof val === "string") {
+        return val === "true" || val === "1";
+      }
+      return val;
+    })
+    .optional(),
 });

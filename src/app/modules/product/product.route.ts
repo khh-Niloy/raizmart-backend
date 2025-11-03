@@ -45,3 +45,6 @@ productRoutes.patch(
 
 // PATCH /api/v1/products/:id/featured - Toggle featured status
 productRoutes.patch("/:id/featured", productController.toggleFeatured);
+
+// PATCH /api/v1/products/:id/free-delivery - Toggle/set free delivery
+productRoutes.patch("/:id/free-delivery", productController.toggleFreeDelivery);
