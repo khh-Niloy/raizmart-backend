@@ -287,6 +287,20 @@ export const updateProductZodSchema = z.object({
     .optional(), // Allow empty string to clear video
   // Description image path (can be set directly or via file upload)
   descriptionImage: z.string().optional(),
+  // Allow updating product-level gallery images via body (JSON string of string[])
+  images: z
+    .union([z.string(), z.array(z.string())])
+    .transform((val) => {
+      try {
+        if (Array.isArray(val)) return val;
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) return undefined;
+        return parsed.map((v) => String(v));
+      } catch (_e) {
+        return undefined;
+      }
+    })
+    .optional(),
   isFeatured: z
     .union([z.string(), z.boolean()])
     .transform((val) => {

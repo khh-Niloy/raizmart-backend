@@ -551,6 +551,15 @@ const updateProductService = async (
   if (newGalleryFiles.length > 0) {
     galleryImages = newGalleryFiles.map((f) => f.path);
   }
+  // If body.images provided (already transformed by Zod), honor it. Allows clearing when []
+  if ((body as any)?.images !== undefined) {
+    const bodyImages = (body as any).images as string[] | undefined;
+    if (Array.isArray(bodyImages)) {
+      galleryImages = bodyImages;
+    } else if (bodyImages === undefined) {
+      // ignore invalid shape silently (already validated), keep current
+    }
+  }
 
   // Handle description image update
   let descriptionImage = product.descriptionImage;
@@ -618,7 +627,7 @@ const updateProductService = async (
   if (body.brand !== undefined) updateData.brand = brand;
 
   // Image and media fields
-  if (newGalleryFiles.length > 0 || body.images !== undefined) updateData.images = galleryImages;
+  if (newGalleryFiles.length > 0 || (body as any)?.images !== undefined) updateData.images = galleryImages;
   if (descriptionImageFile || (body as any)?.descriptionImage !== undefined) {
     updateData.descriptionImage = descriptionImage;
   }
