@@ -39,8 +39,39 @@ const manualVariantSchema = z.object({
     attributeType: z.enum(Object.values(TechAttributeTypes) as [string, ...string[]]),
     selectedValue: z.string().min(1, "Selected value is required")
   })).min(1, "At least one attribute selection is required"),
-  price: z.number().min(0, "Price must be a valid positive number"),
+  // Allow number or arbitrary non-empty string like "TBA"
+  price: z.union([
+    z.number().min(0, "Price must be a valid positive number"),
+    z.string().min(1, "Price label must be non-empty"),
+  ]),
+  discountPercentage: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0 && v <= 100), {
+      message: "discountPercentage must be between 0 and 100",
+    })
+    .optional(),
+  // Alias from frontend
+  discount: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0 && v <= 100), {
+      message: "discount must be between 0 and 100",
+    })
+    .optional(),
+  discountedPrice: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "discountedPrice must be a valid non-negative number",
+    })
+    .optional(),
   stock: z.number().min(0, "Stock must be a valid non-negative number")
+}).transform((val) => {
+  if (val.discountPercentage === undefined && val.discount !== undefined) {
+    return { ...val, discountPercentage: val.discount };
+  }
+  return val;
 });
 
 export const createProductZodSchema = z.object({
@@ -119,19 +150,32 @@ export const createProductZodSchema = z.object({
     })
     .optional()
     .default("[]" as unknown as any),
-  // Optional simple price/stock when no variants are used (accept string numbers for multipart)
-  price: z
-    .union([z.string(), z.number()])
-    .transform((val) => (typeof val === "string" ? Number(val) : val))
-    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
-      message: "price must be a non-negative number",
-    })
-    .optional(),
+  // Optional simple price/stock when no variants are used
+  price: z.union([
+    z.number().min(0, "price must be a non-negative number"),
+    z.string().min(1, "price must be provided if sent"),
+  ]).optional(),
   stock: z
     .union([z.string(), z.number()])
     .transform((val) => (typeof val === "string" ? Number(val) : val))
     .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
       message: "stock must be a non-negative number",
+    })
+    .optional(),
+  // Simple discount coming from frontend as 'discount'
+  discount: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0 && v <= 100), {
+      message: "discount must be between 0 and 100",
+    })
+    .optional(),
+  // Optional simple discounted price if frontend sends it
+  discountedPrice: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "discountedPrice must be a valid non-negative number",
     })
     .optional(),
   status: z.enum(["active", "inactive"]).optional(),
@@ -216,19 +260,24 @@ export const updateProductZodSchema = z.object({
       }
     })
     .optional(),
-  // Optional simple price/stock when no variants are used (accept string numbers for multipart)
-  price: z
-    .union([z.string(), z.number()])
-    .transform((val) => (typeof val === "string" ? Number(val) : val))
-    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
-      message: "price must be a non-negative number",
-    })
-    .optional(),
+  // Optional simple price/stock when no variants are used
+  price: z.union([
+    z.number().min(0, "price must be a non-negative number"),
+    z.string().min(1, "price must be provided if sent"),
+  ]).optional(),
   stock: z
     .union([z.string(), z.number()])
     .transform((val) => (typeof val === "string" ? Number(val) : val))
     .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
       message: "stock must be a non-negative number",
+    })
+    .optional(),
+  // Simple discount update (same rules)
+  discount: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0 && v <= 100), {
+      message: "discount must be between 0 and 100",
     })
     .optional(),
   status: z.enum(["active", "inactive"]).optional(),
@@ -254,6 +303,14 @@ export const updateProductZodSchema = z.object({
         return val === "true" || val === "1";
       }
       return val;
+    })
+    .optional(),
+  // Optional simple discounted price if frontend sends it
+  discountedPrice: z
+    .union([z.string(), z.number()])
+    .transform((val) => (typeof val === "string" ? Number(val) : val))
+    .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
+      message: "discountedPrice must be a valid non-negative number",
     })
     .optional(),
 });

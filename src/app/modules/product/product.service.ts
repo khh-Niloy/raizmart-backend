@@ -115,19 +115,24 @@ const createProductService = async (
 
   // If no manual variants provided and simple price/stock present, create a simple variant
   if (manualVariants.length === 0 && (body as any)?.price !== undefined) {
-    const simplePrice = Number((body as any).price);
+    const rawPrice = (body as any).price;
+    const numericPrice = Number(rawPrice);
+    const isNumericPrice = !Number.isNaN(numericPrice);
     const simpleStock = (body as any).stock !== undefined ? Number((body as any).stock) : 0;
-    if (!Number.isNaN(simplePrice)) {
-      const random = Math.floor(1000 + Math.random() * 9000);
-      const sku = `${slug.substring(0, 3).toUpperCase()}-SMP-${random}`;
-      manualVariants.push({
-        sku,
-        attributeCombination: [],
-        finalPrice: simplePrice,
-        stock: Number.isNaN(simpleStock) ? 0 : simpleStock,
-        isActive: true,
-      });
-    }
+    const discountPct = (body as any)?.discount !== undefined ? Number((body as any).discount) : undefined;
+    const hasValidDiscount = discountPct !== undefined && !Number.isNaN(discountPct) && discountPct >= 0 && discountPct <= 100;
+
+    const random = Math.floor(1000 + Math.random() * 9000);
+    const sku = `${slug.substring(0, 3).toUpperCase()}-SMP-${random}`;
+    manualVariants.push({
+      sku,
+      attributeCombination: [],
+      finalPrice: isNumericPrice ? numericPrice : String(rawPrice),
+      discountPercentage: isNumericPrice && hasValidDiscount ? discountPct : undefined,
+      discountedPrice: isNumericPrice && hasValidDiscount ? Number((numericPrice * (1 - discountPct! / 100)).toFixed(2)) : undefined,
+      stock: Number.isNaN(simpleStock) ? 0 : simpleStock,
+      isActive: true,
+    });
   }
 
   const payload = {
@@ -145,8 +150,20 @@ const createProductService = async (
     descriptionImage: descriptionImage,
     video: video,
     // persist simple fields too (optional)
-    price: (body as any)?.price !== undefined ? Number((body as any).price) : undefined,
+    price: (body as any)?.price !== undefined
+      ? (!Number.isNaN(Number((body as any).price)) ? Number((body as any).price) : String((body as any).price))
+      : undefined,
     stock: (body as any)?.stock !== undefined ? Number((body as any).stock) : undefined,
+    // Persist simple discount fields
+    discountPercentage: (body as any)?.discount !== undefined && !Number.isNaN(Number((body as any).discount))
+      ? Number((body as any).discount)
+      : undefined,
+    discountedPrice: (body as any)?.discountedPrice !== undefined && !Number.isNaN(Number((body as any).discountedPrice))
+      ? Number((body as any).discountedPrice)
+      : ((body as any)?.price !== undefined && (body as any)?.discount !== undefined &&
+        !Number.isNaN(Number((body as any).price)) && !Number.isNaN(Number((body as any).discount))
+          ? Number((Number((body as any).price) * (1 - Number((body as any).discount) / 100)).toFixed(2))
+          : undefined),
   };
 
   // Remove manualVariants from payload as it's not part of IProduct
@@ -560,12 +577,16 @@ const updateProductService = async (
   }
 
   // Handle simple price/stock - only update if provided
-  let price = product.price;
+  let price = product.price as any;
   let stock = product.stock;
   if ((body as any)?.price !== undefined) {
-    price = (body as any).price !== null && (body as any).price !== "" 
-      ? Number((body as any).price) 
-      : undefined;
+    if ((body as any).price === null || (body as any).price === "") {
+      price = undefined;
+    } else if (!Number.isNaN(Number((body as any).price))) {
+      price = Number((body as any).price);
+    } else {
+      price = String((body as any).price);
+    }
   }
   if ((body as any)?.stock !== undefined) {
     stock = (body as any).stock !== null && (body as any).stock !== "" 
@@ -608,6 +629,22 @@ const updateProductService = async (
   if ((body as any)?.stock !== undefined) updateData.stock = stock;
   // Flags
   if ((body as any)?.isFreeDelivery !== undefined) updateData.isFreeDelivery = (body as any).isFreeDelivery as boolean;
+
+  // Simple discount fields
+  if ((body as any)?.discount !== undefined && !Number.isNaN(Number((body as any).discount))) {
+    updateData.discountPercentage = Number((body as any).discount);
+  }
+  if ((body as any)?.discountedPrice !== undefined) {
+    const dp = Number((body as any).discountedPrice);
+    if (!Number.isNaN(dp)) {
+      updateData.discountedPrice = dp;
+    } else if ((body as any)?.price !== undefined && (body as any)?.discount !== undefined &&
+      !Number.isNaN(Number((body as any).price)) && !Number.isNaN(Number((body as any).discount))) {
+      const p = Number((body as any).price);
+      const d = Number((body as any).discount);
+      updateData.discountedPrice = Number((p * (1 - d / 100)).toFixed(2));
+    }
+  }
 
   const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
     new: true,

@@ -44,7 +44,9 @@ export interface IVariant {
     attributeValue: string; // "space-black"
     attributeLabel: string; // "Space Black"
   }[];
-  finalPrice: number; // Can be custom or calculated from base + modifiers
+  finalPrice: number | string; // Can be a number or a label like "TBA"
+  discountPercentage?: number; // Discount percentage (e.g., 10 for 10%)
+  discountedPrice?: number; // Price after discount applied
   stock: number;
   isActive: boolean;
 }
@@ -55,7 +57,9 @@ export interface ICreateVariant {
     attributeType: TechAttributeTypes;
     selectedValue: string; // value from attribute pool
   }[];
-  price: number; // Direct price for this variant
+  price: number | string; // Allow numeric price or non-numeric like "TBA"
+  discountPercentage?: number; // Discount percentage (e.g., 10 for 10%)
+  discountedPrice?: number; // Price after discount applied
   stock: number;
 }
 
@@ -92,8 +96,11 @@ export interface IProduct {
   // Video link for product video
   video?: string;
   // Optional simple pricing without variants/attributes
-  price?: number;
+  price?: number | string; // allow non-numeric like "TBA"
   stock?: number;
+  // Optional simple discount fields
+  discountPercentage?: number;
+  discountedPrice?: number;
   createdAt: Date;
   updatedAt: Date;
   isFreeDelivery?: boolean;

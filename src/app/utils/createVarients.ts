@@ -38,7 +38,9 @@ export const createVariantFromSelections = (
       variantData.attributeSelections
     ),
     attributeCombination,
-    finalPrice: variantData.price, // Use direct price from frontend
+    finalPrice: variantData.price, // Use direct price from frontend (original price)
+    discountPercentage: variantData.discountPercentage, // Discount percentage if provided
+    discountedPrice: variantData.discountedPrice, // Discounted price if provided
     stock: variantData.stock,
     isActive: true,
   };
