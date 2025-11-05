@@ -1,0 +1,101 @@
+import { Request, Response } from "express";
+import { z } from "zod";
+import { createOrderZodSchema } from "./order.validation";
+import { orderService } from "./order.service";
+
+const createOrder = async (req: Request, res: Response) => {
+  try {
+    const parsed = await createOrderZodSchema.parseAsync(req.body);
+
+    // Optional user via JWT middleware
+    const userId = (req.user as any)?.userId as string | undefined;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    const order = await orderService.createOrderService(parsed, userId);
+
+    res.status(201).json({
+      success: true,
+      message: "Order created",
+      data: order,
+    });
+  } catch (error: any) {
+    const message = error?.issues?.[0]?.message || error?.message || "Failed to create order";
+    res.status(400).json({ success: false, message });
+  }
+};
+
+const getMyOrders = async (req: Request, res: Response) => {
+  try {
+    const userId = (req.user as any)?.userId as string | undefined;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+    console.log(userId);
+    const data = await orderService.getUserOrders(userId, {
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
+    });
+    res.status(200).json({ success: true, message: "Orders fetched", ...data });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message || "Failed to fetch orders" });
+  }
+};
+
+const getAllOrders = async (req: Request, res: Response) => {
+  try {
+    const data = await orderService.getAllOrders({
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
+      status: req.query.status as string | undefined,
+    });
+    res.status(200).json({ success: true, message: "Orders fetched", ...data });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message || "Failed to fetch orders" });
+  }
+};
+
+const getOrderById = async (req: Request, res: Response) => {
+  try {
+    const user = (req.user as any) || {};
+    const order = await orderService.getOrderById(req.params.id);
+    const isAdmin = user?.role === "ADMIN";
+    const isOwner = user?.userId && order.userId && String(order.userId) === String(user.userId);
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({ success: false, message: "Forbidden" });
+    }
+    res.status(200).json({ success: true, message: "Order fetched", data: order });
+  } catch (error: any) {
+    const status = error.status || 400;
+    res.status(status).json({ success: false, message: error.message || "Failed to fetch order" });
+  }
+};
+
+const getOrderBySlug = async (req: Request, res: Response) => {
+  try {
+    const user = (req.user as any) || {};
+    const order = await orderService.getOrderBySlug(req.params.slug);
+    const isAdmin = user?.role === "ADMIN";
+    const isOwner = user?.userId && order.userId && String(order.userId) === String(user.userId);
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({ success: false, message: "Forbidden" });
+    }
+    res.status(200).json({ success: true, message: "Order fetched", data: order });
+  } catch (error: any) {
+    const status = error.status || 400;
+    res.status(status).json({ success: false, message: error.message || "Failed to fetch order" });
+  }
+};
+
+export const orderController = {
+  createOrder,
+  getMyOrders,
+  getAllOrders,
+  getOrderById,
+  getOrderBySlug,
+};
+
+
