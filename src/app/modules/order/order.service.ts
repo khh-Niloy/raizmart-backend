@@ -6,6 +6,7 @@ import { Coupon } from "../coupon/coupon.model";
 import { User } from "../user/user.model";
 import { IUser } from "../user/user.interface";
 import { parsePagination, buildMeta } from "../../utils/pagination";
+import { OrderSearchLog } from "./orderSearchLog.model";
 
 type CreateOrderInput = {
   customer: any;
@@ -211,6 +212,77 @@ export const orderService = {
     const meta = buildMeta(total, page, limit);
     return { items, meta };
   },
+  async searchOrdersByUser(params: { searchTerm: string; page?: number | string; limit?: number | string; sort?: string }) {
+    const { searchTerm } = params;
+    const { page, limit, skip, sort } = parsePagination(params);
+
+    const regex = new RegExp(searchTerm, "i");
+
+    // Find matching users first
+    const matchingUsers = await User.find({
+      $or: [
+        { name: { $regex: regex } },
+        { email: { $regex: regex } },
+        { phone: { $regex: regex } },
+      ],
+    })
+      .select("_id")
+      .lean();
+
+    const userIds = matchingUsers.map((u: any) => u._id);
+
+    // Orders filter: by userId or by embedded customer fields
+    const filter: any = {
+      $or: [
+        { userId: { $in: userIds } },
+        { "customer.fullName": { $regex: regex } },
+        { "customer.email": { $regex: regex } },
+        { "customer.phone": { $regex: regex } },
+      ],
+    };
+
+    const [items, total] = await Promise.all([
+      Order.find(filter)
+        .populate({ path: "userId", select: "name email phone", model: "User" })
+        .sort(sort)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Order.countDocuments(filter),
+    ]);
+
+    const meta = buildMeta(total, page, limit);
+    return { items, meta };
+  },
+  async logOrderSearch(log: {
+    actorId?: string;
+    actorRole?: string;
+    ip?: string;
+    userAgent?: string;
+    searchTerm: string;
+    page?: number;
+    limit?: number;
+    sort?: string;
+    resultsCount?: number;
+    durationMs?: number;
+  }) {
+    try {
+      await OrderSearchLog.create({
+        actorId: log.actorId ? new Types.ObjectId(log.actorId) : undefined,
+        actorRole: log.actorRole,
+        ip: log.ip,
+        userAgent: log.userAgent,
+        searchTerm: log.searchTerm,
+        page: log.page,
+        limit: log.limit,
+        sort: log.sort,
+        resultsCount: log.resultsCount,
+        durationMs: log.durationMs,
+      } as any);
+    } catch (e) {
+      // Swallow logging errors to not affect main flow
+    }
+  },
   async getAllOrdersNoPagination(query: { sort?: string; status?: string; startDate?: string; endDate?: string }) {
     const { sort } = parsePagination({ sort: query.sort });
     const filter: any = {};
@@ -272,12 +344,33 @@ export const orderService = {
               "after discount product price": fmtBDT(unitFinal),
               "quantity": qty,
               "quantity x final unit = line total": `${qty} × ${fmtBDT(unitFinal)} = ${fmtBDT(lineTotal)}`,
-              "line subtotal": fmtBDT(lineSubtotal),
-              "line discount": `- ${fmtBDT(lineDiscount)}`,
-              "line total": fmtBDT(lineTotal),
+              // More readable names for line-level totals
+              "regular price": fmtBDT(lineSubtotal),
+              "total product discount": `- ${fmtBDT(lineDiscount)}`,
+              "after discount price": fmtBDT(lineTotal),
             },
           };
         });
+      }
+      if (order?.totals) {
+        const subtotal = Number(order.totals.subtotal) || 0;
+        const itemDiscountTotal = Number(order.totals.itemDiscountTotal) || 0;
+        const couponDiscount = Number(order.totals.couponDiscount) || 0;
+        const shippingTotal = Number(order.totals.shippingTotal) || 0;
+        const grandTotal = Number(order.totals.grandTotal) || 0;
+
+        const afterProductDiscount = subtotal - itemDiscountTotal;
+        const afterCouponDiscount = afterProductDiscount - couponDiscount;
+
+        order.humanTotals = {
+          "regular price": fmtBDT(subtotal),
+          "total product discount": `- ${fmtBDT(itemDiscountTotal)}`,
+          "after discount price": fmtBDT(afterProductDiscount),
+          "coupon discount": `- ${fmtBDT(couponDiscount)}`,
+          "after coupon discount": fmtBDT(afterCouponDiscount),
+          "shipping": fmtBDT(shippingTotal),
+          "grand total": fmtBDT(grandTotal),
+        };
       }
       return order;
     });
@@ -383,146 +476,7 @@ export const orderService = {
     return order;
   },
   
-  async searchOrdersByUser(query: {
-    searchTerm: string;
-    page?: number | string;
-    limit?: number | string;
-    sort?: string;
-  }) {
-    const { page, limit, skip, sort } = parsePagination(query);
-    
-    // Search for users matching the search term (name, email, or phone)
-    const searchRegex = new RegExp(query.searchTerm, "i");
-    const matchingUsers = await User.find({
-      $or: [
-        { name: searchRegex },
-        { email: searchRegex },
-        { phone: searchRegex },
-      ],
-      isDeleted: false,
-    }).select("_id").lean();
-    
-    const userIds = matchingUsers.map((u) => u._id);
-    
-    // If no users found, return empty result
-    if (userIds.length === 0) {
-      return {
-        items: [],
-        users: [],
-        meta: buildMeta(0, page, limit),
-      };
-    }
-    
-    // Find all orders for these users
-    const filter: any = { userId: { $in: userIds } };
-    
-    const [orders, total] = await Promise.all([
-      Order.find(filter)
-        .populate({
-          path: "userId",
-          select: "name email phone picture address role createdAt",
-          model: "User",
-        })
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      Order.countDocuments(filter),
-    ]);
-    
-    // Manually populate product details for each order item
-    const productIds = new Set<string>();
-    orders.forEach((order: any) => {
-      if (order.items && Array.isArray(order.items)) {
-        order.items.forEach((item: any) => {
-          if (item.productId) {
-            productIds.add(String(item.productId));
-          }
-        });
-      }
-    });
-    
-    const products = await Product.find({
-      _id: { $in: Array.from(productIds) },
-    })
-      .select("name slug images")
-      .lean();
-    
-    const productMap = new Map(products.map((p: any) => [String(p._id), p]));
-    
-    // Enrich orders with product details
-    const enrichedOrders = orders.map((order: any) => {
-      if (order.items && Array.isArray(order.items)) {
-        order.items = order.items.map((item: any) => {
-          const product = productMap.get(String(item.productId));
-          return {
-            ...item,
-            productDetails: product || null,
-          };
-        });
-      }
-      return order;
-    });
-    
-    // Get user details for the matching users
-    const userDetails = (await User.find({
-      _id: { $in: userIds },
-    })
-      .select("name email phone picture address role createdAt")
-      .lean()) as IUser[];
-    
-    // Calculate order behaviors for each user
-    const userOrderBehaviors = await Promise.all(
-      userDetails.map(async (user: IUser) => {
-        const userOrders = await Order.find({ userId: user._id })
-          .select("status totals.grandTotal createdAt")
-          .lean();
-        
-        const totalOrders = userOrders.length;
-        const totalSpent = userOrders.reduce((sum, order) => sum + (order.totals?.grandTotal || 0), 0);
-        const averageOrderValue = totalOrders > 0 ? totalSpent / totalOrders : 0;
-        
-        // Count orders by status
-        const statusCounts = userOrders.reduce((acc, order) => {
-          acc[order.status] = (acc[order.status] || 0) + 1;
-          return acc;
-        }, {} as Record<string, number>);
-        
-        // Get first and last order dates
-        const orderDates = userOrders.map((o) => new Date(o.createdAt).getTime()).sort();
-        const firstOrderDate = orderDates.length > 0 ? new Date(orderDates[0]) : null;
-        const lastOrderDate = orderDates.length > 0 ? new Date(orderDates[orderDates.length - 1]) : null;
-        
-        return {
-          user: {
-            _id: user._id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone,
-            picture: user.picture,
-            address: user.address,
-            role: user.role,
-            createdAt: user.createdAt,
-          },
-          orderStats: {
-            totalOrders,
-            totalSpent: Math.round(totalSpent * 100) / 100,
-            averageOrderValue: Math.round(averageOrderValue * 100) / 100,
-            statusCounts,
-            firstOrderDate,
-            lastOrderDate,
-          },
-        };
-      })
-    );
-    
-    const meta = buildMeta(total, page, limit);
-    return {
-      items: orders,
-      users: userOrderBehaviors,
-      meta,
-    };
-  },
+  
 };
 
 

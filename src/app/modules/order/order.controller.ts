@@ -109,31 +109,44 @@ const getOrderBySlug = async (req: Request, res: Response) => {
 const searchOrdersByUser = async (req: Request, res: Response) => {
   try {
     const searchTerm = req.query.searchTerm as string | undefined;
-    
     if (!searchTerm || searchTerm.trim() === "") {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Search term is required" 
-      });
+      return res.status(400).json({ success: false, message: "Search term is required" });
     }
-    
+
+    const startedAt = Date.now();
+    const pageStr = req.query.page as string | undefined;
+    const limitStr = req.query.limit as string | undefined;
+    const sort = req.query.sort as string | undefined;
+
     const data = await orderService.searchOrdersByUser({
       searchTerm: searchTerm.trim(),
-      page: req.query.page as string | undefined,
-      limit: req.query.limit as string | undefined,
-      sort: req.query.sort as string | undefined,
+      page: pageStr,
+      limit: limitStr,
+      sort,
     });
-    
-    res.status(200).json({ 
-      success: true, 
-      message: "Orders searched successfully", 
-      ...data 
+
+    const durationMs = Date.now() - startedAt;
+    const actor = (req.user as any) || {};
+    const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip;
+    const userAgent = req.headers["user-agent"] as string | undefined;
+
+    // Fire-and-forget logging; do not block response
+    void orderService.logOrderSearch({
+      actorId: actor?.userId,
+      actorRole: actor?.role,
+      ip,
+      userAgent,
+      searchTerm: searchTerm.trim(),
+      page: pageStr ? Number(pageStr) : undefined,
+      limit: limitStr ? Number(limitStr) : undefined,
+      sort,
+      resultsCount: Array.isArray((data as any)?.items) ? (data as any).items.length : undefined,
+      durationMs,
     });
+
+    res.status(200).json({ success: true, message: "Orders searched successfully", ...data });
   } catch (error: any) {
-    res.status(400).json({ 
-      success: false, 
-      message: error.message || "Failed to search orders" 
-    });
+    res.status(400).json({ success: false, message: error.message || "Failed to search orders" });
   }
 };
 
