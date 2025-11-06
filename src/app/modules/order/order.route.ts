@@ -18,8 +18,11 @@ orderRoutes.post(
 // Get my orders (authenticated user)
 orderRoutes.get("/my", roleBasedProtection(...Object.values(Role)), orderController.getMyOrders);
 
-// Admin: Get all orders
-orderRoutes.get("/", roleBasedProtection(Role.ADMIN), orderController.getAllOrders);
+// Admin: Get all orders (no pagination)
+orderRoutes.get("/", roleBasedProtection(Role.ADMIN), orderController.getAllOrdersNoPagination);
+
+// Admin: Search orders by user info (name, email, or phone)
+orderRoutes.get("/search", roleBasedProtection(Role.ADMIN), orderController.searchOrdersByUser);
 
 // Get order details by Slug (owner or admin) - must be before /:id
 orderRoutes.get(

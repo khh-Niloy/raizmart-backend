@@ -44,13 +44,29 @@ const getMyOrders = async (req: Request, res: Response) => {
   }
 };
 
-const getAllOrders = async (req: Request, res: Response) => {
+// const getAllOrders = async (req: Request, res: Response) => {
+//   try {
+//     const data = await orderService.getAllOrders({
+//       page: req.query.page as string | undefined,
+//       limit: req.query.limit as string | undefined,
+//       sort: req.query.sort as string | undefined,
+//       status: req.query.status as string | undefined,
+//       startDate: req.query.startDate as string | undefined,
+//       endDate: req.query.endDate as string | undefined,
+//     });
+//     res.status(200).json({ success: true, message: "Orders fetched", ...data });
+//   } catch (error: any) {
+//     res.status(400).json({ success: false, message: error.message || "Failed to fetch orders" });
+//   }
+// };
+
+const getAllOrdersNoPagination = async (req: Request, res: Response) => {
   try {
-    const data = await orderService.getAllOrders({
-      page: req.query.page as string | undefined,
-      limit: req.query.limit as string | undefined,
+    const data = await orderService.getAllOrdersNoPagination({
       sort: req.query.sort as string | undefined,
       status: req.query.status as string | undefined,
+      startDate: req.query.startDate as string | undefined,
+      endDate: req.query.endDate as string | undefined,
     });
     res.status(200).json({ success: true, message: "Orders fetched", ...data });
   } catch (error: any) {
@@ -90,12 +106,45 @@ const getOrderBySlug = async (req: Request, res: Response) => {
   }
 };
 
+const searchOrdersByUser = async (req: Request, res: Response) => {
+  try {
+    const searchTerm = req.query.searchTerm as string | undefined;
+    
+    if (!searchTerm || searchTerm.trim() === "") {
+      return res.status(400).json({ 
+        success: false, 
+        message: "Search term is required" 
+      });
+    }
+    
+    const data = await orderService.searchOrdersByUser({
+      searchTerm: searchTerm.trim(),
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
+    });
+    
+    res.status(200).json({ 
+      success: true, 
+      message: "Orders searched successfully", 
+      ...data 
+    });
+  } catch (error: any) {
+    res.status(400).json({ 
+      success: false, 
+      message: error.message || "Failed to search orders" 
+    });
+  }
+};
+
 export const orderController = {
   createOrder,
   getMyOrders,
-  getAllOrders,
+  // getAllOrders,
+  getAllOrdersNoPagination,
   getOrderById,
   getOrderBySlug,
+  searchOrdersByUser,
 };
 
 
