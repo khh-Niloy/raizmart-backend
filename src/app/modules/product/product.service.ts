@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { IProduct, IVariant, ICreateVariant } from "./product.interface";
 import { Product } from "./product.model";
 import { generateSlug } from "../../utils/slug";
@@ -8,6 +9,7 @@ import { parsePagination, buildMeta } from "../../utils/pagination";
 import { Category } from "../category/category.model";
 import { Subcategory } from "../subcategory/subcategory.model";
 import { SubSubCategory } from "../subSubCategory/subSubCategory.model";
+import { logger } from "../../utils/logger";
 
 const createProductService = async (
   body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
@@ -38,7 +40,9 @@ const createProductService = async (
         subSubCategory?: Types.ObjectId;
       }[]
     | undefined;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const incomingAssignments = (body as any)?.categoryAssignments as
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     | any[]
     | undefined;
   if (
@@ -88,21 +92,25 @@ const createProductService = async (
   const descriptionImage = descriptionImageFile?.path || undefined;
 
   // Get video link from body (allow empty string to clear video)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const video = (body as any)?.video && (body as any).video.trim() !== "" 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ? (body as any).video 
     : undefined;
 
   // Create variants manually from provided selections (safely parse multipart strings)
   const manualVariants: IVariant[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let incomingManual: any = (body as any)?.manualVariants;
   if (typeof incomingManual === "string") {
     try {
       incomingManual = JSON.parse(incomingManual);
-    } catch (_e) {
+    } catch {
       incomingManual = [];
     }
   }
   if (Array.isArray(incomingManual) && incomingManual.length > 0) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     incomingManual.forEach((variantData: any) => {
       const variant = createVariantFromSelections(
         body.name || "",
@@ -129,6 +137,7 @@ const createProductService = async (
       attributeCombination: [],
       finalPrice: isNumericPrice ? numericPrice : String(rawPrice),
       discountPercentage: isNumericPrice && hasValidDiscount ? discountPct : undefined,
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       discountedPrice: isNumericPrice && hasValidDiscount ? Number((numericPrice * (1 - discountPct! / 100)).toFixed(2)) : undefined,
       stock: Number.isNaN(simpleStock) ? 0 : simpleStock,
       isActive: true,
@@ -169,7 +178,7 @@ const createProductService = async (
   // Remove manualVariants from payload as it's not part of IProduct
   delete (payload as any).manualVariants;
 
-  console.log("payload", payload);
+  logger.log("payload", payload);
 
   const product = await Product.create(payload);
   return product;
@@ -185,7 +194,7 @@ const getProductsService = async () => {
 
     return products;
   } catch (error) {
-    console.error("Error in getProductsService:", error);
+    logger.error("Error in getProductsService:", error);
     throw error;
   }
 };
@@ -202,12 +211,13 @@ const getFeaturedProductsService = async () => {
       .sort({ createdAt: -1 });
     return products;
   } catch (error) {
-    console.error("Error in getFeaturedProductsService:", error);
+    logger.error("Error in getFeaturedProductsService:", error);
     throw error;
   }
 };
 
-type SlugQuery = {
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+interface SlugQuery {
   category?: string;
   subcategory?: string;
   subsubcategory?: string;
@@ -230,11 +240,13 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
   let subcategoryId: Types.ObjectId | null = null;
   let subSubCategoryId: Types.ObjectId | null = null;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const context: any = {};
 
   if (categorySlug) {
     const category = await Category.findOne({ slug: categorySlug }).lean();
     if (!category) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const err: any = new Error("Category not found");
       err.status = 404;
       throw err;
@@ -255,6 +267,7 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
         : { slug: subcategorySlug }
     ).lean();
     if (!subcategory) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const err: any = new Error("Subcategory not found");
       err.status = 404;
       throw err;
@@ -279,6 +292,7 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
         : { slug: subSubCategorySlug }
     ).lean();
     if (!subSubCategory) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const err: any = new Error("SubSubCategory not found");
       err.status = 404;
       throw err;
@@ -295,13 +309,16 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
   }
 
   // Build product filter by specificity across primary fields OR categoryAssignments
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const filter: any = {
     status: "active", // Only return active products
   };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const or: any[] = [];
 
   if (categoryId || subcategoryId || subSubCategoryId) {
     // Primary path
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const primary: any = {};
     if (categoryId) primary.category = categoryId;
     if (subcategoryId) primary.subCategory = subcategoryId;
@@ -309,6 +326,7 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
     or.push(primary);
 
     // categoryAssignments path
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const mapped: any = {};
     if (categoryId) mapped["categoryAssignments.category"] = categoryId;
     if (subcategoryId)
@@ -354,12 +372,13 @@ const getProductByIdService = async (id: string) => {
 
     return product;
   } catch (error) {
-    console.error("Error in getProductByIdService:", error);
+    logger.error("Error in getProductByIdService:", error);
     throw error;
   }
 };
 
-type SearchQuery = {
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+interface SearchQuery {
   q: string;
   page?: number | string;
   limit?: number | string;
@@ -418,7 +437,7 @@ const getProductBySlugService = async (slug: string) => {
 
     return product;
   } catch (error) {
-    console.error("Error in getProductBySlugService:", error);
+    logger.error("Error in getProductBySlugService:", error);
     throw error;
   }
 };
@@ -468,6 +487,7 @@ const updateProductService = async (
 
   // Handle variants update
   // Convert to plain objects to ensure Mongoose can properly update nested arrays
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let updatedVariants = product.variants.map((v: any) => 
     v.toObject ? v.toObject() : { ...v }
   ) as IVariant[];
@@ -475,19 +495,19 @@ const updateProductService = async (
   // First, handle variant status updates (by SKU) - partial updates
   const variantStatusUpdates = (body as any)?.variantStatusUpdates;
   if (variantStatusUpdates !== undefined && Array.isArray(variantStatusUpdates) && variantStatusUpdates.length > 0) {
-    console.log("\n=== PROCESSING VARIANT STATUS UPDATES ===");
-    console.log("variantStatusUpdates received:", JSON.stringify(variantStatusUpdates, null, 2));
-    console.log("Current product variants:", JSON.stringify(product.variants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+    logger.log("\n=== PROCESSING VARIANT STATUS UPDATES ===");
+    logger.log("variantStatusUpdates received:", JSON.stringify(variantStatusUpdates, null, 2));
+    logger.log("Current product variants:", JSON.stringify(product.variants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
     
     variantStatusUpdates.forEach((statusUpdate: { sku: string; isActive: boolean }) => {
-      console.log(`\nLooking for variant with SKU: "${statusUpdate.sku}"`);
+      logger.log(`\nLooking for variant with SKU: "${statusUpdate.sku}"`);
       const variantIndex = updatedVariants.findIndex((v) => v.sku === statusUpdate.sku);
-      console.log(`Variant index found: ${variantIndex}`);
+      logger.log(`Variant index found: ${variantIndex}`);
       
       if (variantIndex !== -1) {
         const oldVariant = updatedVariants[variantIndex];
-        console.log(`Before update - SKU: ${oldVariant.sku}, isActive: ${oldVariant.isActive}`);
-        console.log(`Updating to isActive: ${statusUpdate.isActive}`);
+        logger.log(`Before update - SKU: ${oldVariant.sku}, isActive: ${oldVariant.isActive}`);
+        logger.log(`Updating to isActive: ${statusUpdate.isActive}`);
         
         // Update only the isActive field for the matching variant, preserving all other fields
         // Convert to plain object to ensure Mongoose can properly update it
@@ -499,16 +519,16 @@ const updateProductService = async (
         
         updatedVariants[variantIndex] = updatedVariant as IVariant;
         
-        console.log(`After update - SKU: ${updatedVariants[variantIndex].sku}, isActive: ${updatedVariants[variantIndex].isActive}`);
-        console.log(`Variant object type:`, typeof updatedVariants[variantIndex]);
+        logger.log(`After update - SKU: ${updatedVariants[variantIndex].sku}, isActive: ${updatedVariants[variantIndex].isActive}`);
+        logger.log(`Variant object type:`, typeof updatedVariants[variantIndex]);
       } else {
-        console.warn(`Variant with SKU "${statusUpdate.sku}" not found in product variants!`);
-        console.log("Available SKUs:", product.variants.map(v => v.sku));
+        logger.warn(`Variant with SKU "${statusUpdate.sku}" not found in product variants!`);
+        logger.log("Available SKUs:", product.variants.map(v => v.sku));
       }
     });
     
-    console.log("\n=== FINAL UPDATED VARIANTS ===");
-    console.log(JSON.stringify(updatedVariants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+    logger.log("\n=== FINAL UPDATED VARIANTS ===");
+    logger.log(JSON.stringify(updatedVariants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
   }
   
   // If manualVariants are provided, replace existing variants (full replacement)
@@ -516,7 +536,7 @@ const updateProductService = async (
   // manualVariants will overwrite status updates. Status updates should be applied AFTER manualVariants.
   if (body.manualVariants !== undefined) {
     if (Array.isArray(body.manualVariants) && body.manualVariants.length > 0) {
-      console.log("\n=== PROCESSING MANUAL VARIANTS (FULL REPLACEMENT) ===");
+      logger.log("\n=== PROCESSING MANUAL VARIANTS (FULL REPLACEMENT) ===");
       const manualVariants: IVariant[] = [];
       body.manualVariants.forEach((variantData) => {
         const variant = createVariantFromSelections(
@@ -527,11 +547,11 @@ const updateProductService = async (
         manualVariants.push(variant);
       });
       updatedVariants = manualVariants; // Replace, don't append
-      console.log("Replaced variants with manualVariants. New count:", updatedVariants.length);
+      logger.log("Replaced variants with manualVariants. New count:", updatedVariants.length);
       
       // If variantStatusUpdates were also provided, re-apply them after manualVariants replacement
       if (variantStatusUpdates !== undefined && Array.isArray(variantStatusUpdates) && variantStatusUpdates.length > 0) {
-        console.log("\n=== RE-APPLYING VARIANT STATUS UPDATES AFTER MANUAL VARIANTS ===");
+        logger.log("\n=== RE-APPLYING VARIANT STATUS UPDATES AFTER MANUAL VARIANTS ===");
         variantStatusUpdates.forEach((statusUpdate: { sku: string; isActive: boolean }) => {
           const variantIndex = updatedVariants.findIndex((v) => v.sku === statusUpdate.sku);
           if (variantIndex !== -1) {
@@ -539,7 +559,7 @@ const updateProductService = async (
               ...updatedVariants[variantIndex],
               isActive: statusUpdate.isActive,
             };
-            console.log(`Re-applied status update - SKU: ${statusUpdate.sku}, isActive: ${statusUpdate.isActive}`);
+            logger.log(`Re-applied status update - SKU: ${statusUpdate.sku}, isActive: ${statusUpdate.isActive}`);
           }
         });
       }
@@ -589,6 +609,7 @@ const updateProductService = async (
   const incomingAssignments = (body as any)?.categoryAssignments;
   if (incomingAssignments !== undefined) {
     if (Array.isArray(incomingAssignments) && incomingAssignments.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       categoryAssignments = incomingAssignments.map((m: any) => ({
         category: new Types.ObjectId(m.category),
         subCategory: new Types.ObjectId(m.subCategory),
@@ -676,6 +697,7 @@ const updateProductService = async (
   }
 
   // Build update data object - only include fields that should be updated
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const updateData: any = {};
 
   // Always include these if they were calculated
@@ -687,9 +709,9 @@ const updateProductService = async (
   // Update variants if manualVariants or variantStatusUpdates are provided
   if (body.manualVariants !== undefined || (body as any)?.variantStatusUpdates !== undefined) {
     updateData.variants = updatedVariants;
-    console.log("\n=== SETTING UPDATE DATA VARIANTS ===");
-    console.log("updateData.variants count:", updatedVariants.length);
-    console.log("Variants with isActive:", JSON.stringify(updatedVariants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+    logger.log("\n=== SETTING UPDATE DATA VARIANTS ===");
+    logger.log("updateData.variants count:", updatedVariants.length);
+    logger.log("Variants with isActive:", JSON.stringify(updatedVariants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
   }
   if (body.specifications !== undefined) updateData.specifications = body.specifications;
   // Update status (active/inactive) - used for soft delete/visibility control
@@ -734,11 +756,12 @@ const updateProductService = async (
     }
   }
 
-  console.log("\n=== FINAL UPDATE DATA ===");
-  console.log("updateData keys:", Object.keys(updateData));
+  logger.log("\n=== FINAL UPDATE DATA ===");
+  logger.log("updateData keys:", Object.keys(updateData));
   if (updateData.variants) {
-    console.log("updateData.variants count:", updateData.variants.length);
-    console.log("updateData.variants:", JSON.stringify(updateData.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+    logger.log("updateData.variants count:", updateData.variants.length);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    logger.log("updateData.variants:", JSON.stringify(updateData.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
   }
   
   // If variants need to be updated, use $set to explicitly update the variants array
@@ -746,6 +769,7 @@ const updateProductService = async (
   let updatedProduct;
   if (updateData.variants) {
     // Build the update object with $set for variants and other fields
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updateQuery: any = {};
     
     // Use $set for variants to ensure proper array update
@@ -759,10 +783,11 @@ const updateProductService = async (
       updateQuery.$set = { ...updateQuery.$set, ...otherFields };
     }
     
-    console.log("\n=== UPDATE QUERY ===");
-    console.log("updateQuery keys:", Object.keys(updateQuery));
+    logger.log("\n=== UPDATE QUERY ===");
+    logger.log("updateQuery keys:", Object.keys(updateQuery));
     if (updateQuery.$set?.variants) {
-      console.log("updateQuery.$set.variants:", JSON.stringify(updateQuery.$set.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      logger.log("updateQuery.$set.variants:", JSON.stringify(updateQuery.$set.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
     }
     
     updatedProduct = await Product.findByIdAndUpdate(
@@ -786,10 +811,11 @@ const updateProductService = async (
       .populate("brand");
   }
 
-  console.log("\n=== SAVED PRODUCT VARIANTS ===");
+  logger.log("\n=== SAVED PRODUCT VARIANTS ===");
   if (updatedProduct?.variants) {
-    console.log("Saved variants count:", updatedProduct.variants.length);
-    console.log("Saved variants:", JSON.stringify(updatedProduct.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+    logger.log("Saved variants count:", updatedProduct.variants.length);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    logger.log("Saved variants:", JSON.stringify(updatedProduct.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
   }
 
   return updatedProduct;

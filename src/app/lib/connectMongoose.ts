@@ -1,12 +1,13 @@
 import mongoose from "mongoose";
 import { envVars } from "../config/env";
+import { logger } from "../utils/logger";
 
 export const connectMongoose = async () => {
   try {
     await mongoose.connect(envVars.MONGO_URI);
-    console.log("Connected to MongoDB");
+    logger.log("Connected to MongoDB");
   } catch (error) {
-    console.error("Error connecting to MongoDB", error);
+    logger.error("Error connecting to MongoDB", error);
     process.exit(1);
   }
 };

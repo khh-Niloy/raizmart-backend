@@ -84,6 +84,7 @@ export interface IProduct {
   }[];
   searchTags: string[];
   brand?: Types.ObjectId;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   description: any; // EditorJS JSON structure
   attributes: IProductAttribute[]; // Attribute pool (Color, Storage, etc.)
   variants: IVariant[]; // Manually created variants from attribute pool

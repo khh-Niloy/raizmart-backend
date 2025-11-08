@@ -1,14 +1,15 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Types } from "mongoose";
 import { Product } from "../product/product.model";
 import { Order } from "./order.model";
 import { IOrder, OrderItem } from "./order.interface";
 import { Coupon } from "../coupon/coupon.model";
 import { User } from "../user/user.model";
-import { IUser } from "../user/user.interface";
 import { parsePagination, buildMeta } from "../../utils/pagination";
 import { OrderSearchLog } from "./orderSearchLog.model";
 
-type CreateOrderInput = {
+interface CreateOrderInput {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   customer: any;
   payment: { method: string };
   delivery: { method: string; division?: string; charge?: number };
@@ -101,9 +102,12 @@ export const createOrderService = async (
     // Images: prefer color attribute images matching variant attributeCombination
     let images: string[] = [];
     if (variant.attributeCombination && product.attributes) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const colorAttr = variant.attributeCombination.find((a: any) => a.attributeType === "color");
       if (colorAttr) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const attr = (product.attributes || []).find((a: any) => a.type === "color");
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const val = attr?.values?.find((v: any) => v.value === colorAttr.attributeValue);
         if (val?.images && Array.isArray(val.images) && val.images.length > 0) {
           images = val.images;
@@ -119,6 +123,7 @@ export const createOrderService = async (
     const lineTotal = round2(unitFinal * qty);
     const lineDiscount = round2(lineSubtotal - lineTotal);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const attributes = (variant.attributeCombination || []).map((a: any) => ({
       attributeName: a.attributeName,
       attributeLabel: a.attributeLabel,
@@ -229,9 +234,11 @@ export const orderService = {
       .select("_id")
       .lean();
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userIds = matchingUsers.map((u: any) => u._id);
 
     // Orders filter: by userId or by embedded customer fields
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: any = {
       $or: [
         { userId: { $in: userIds } },
@@ -278,13 +285,15 @@ export const orderService = {
         sort: log.sort,
         resultsCount: log.resultsCount,
         durationMs: log.durationMs,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any);
-    } catch (e) {
+    } catch {
       // Swallow logging errors to not affect main flow
     }
   },
   async getAllOrdersNoPagination(query: { sort?: string; status?: string; startDate?: string; endDate?: string }) {
     const { sort } = parsePagination({ sort: query.sort });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: any = {};
     if (query.status) filter.status = query.status;
     if (query.startDate || query.endDate) {
@@ -311,8 +320,10 @@ export const orderService = {
       .lean();
 
     const productIds = new Set<string>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     orders.forEach((order: any) => {
       if (order.items && Array.isArray(order.items)) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         order.items.forEach((item: any) => {
           if (item.productId) productIds.add(String(item.productId));
         });
@@ -322,10 +333,13 @@ export const orderService = {
     const products = await Product.find({ _id: { $in: Array.from(productIds) } })
       .select("name slug images")
       .lean();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const productMap = new Map(products.map((p: any) => [String(p._id), p]));
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const enrichedOrders = orders.map((order: any) => {
       if (order.items && Array.isArray(order.items)) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         order.items = order.items.map((item: any) => {
           const qty = Number(item.quantity) || 0;
           const unitOriginal = Number(item.unitPriceOriginal) || 0;

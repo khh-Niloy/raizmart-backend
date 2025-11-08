@@ -9,6 +9,7 @@ const createFeaturedItem = async (req: Request, res: Response) => {
       message: "Featured item created successfully",
       data: result,
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({
       success: false,
@@ -25,6 +26,7 @@ const getFeaturedItems = async (req: Request, res: Response) => {
       message: "Featured items retrieved successfully",
       data: result,
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({
       success: false,
@@ -42,6 +44,7 @@ const updateFeaturedItem = async (req: Request, res: Response) => {
       message: "Featured item updated successfully",
       data: result,
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({
       success: false,
@@ -59,6 +62,7 @@ const deleteFeaturedItem = async (req: Request, res: Response) => {
       message: "Featured item deleted successfully",
       data: result,
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({
       success: false,

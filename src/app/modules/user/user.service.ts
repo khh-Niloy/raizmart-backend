@@ -1,6 +1,7 @@
 import { IauthProvider, IUser } from "./user.interface";
 import { User } from "./user.model";
 import { jwtServices } from "../../utils/jwt";
+import { logger } from "../../utils/logger";
 
 const createUserService = async (playLoad: Partial<IUser>) => {
   const { email, phone, password, confirmPassword, name } = playLoad;
@@ -35,7 +36,7 @@ const createUserService = async (playLoad: Partial<IUser>) => {
     provider: "credential",
     providerId: (email || phone) as string,
   };
-  console.log(authProvider);
+  logger.log(authProvider);
 
   const newCreatedUser = await User.create({
     email,
@@ -45,7 +46,7 @@ const createUserService = async (playLoad: Partial<IUser>) => {
     auths: [authProvider],
   });
 
-  console.log(newCreatedUser);
+  logger.log(newCreatedUser);
   const jwtPayload = {
     userId: newCreatedUser._id,
     email: newCreatedUser.email,

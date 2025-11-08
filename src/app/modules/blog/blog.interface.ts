@@ -7,6 +7,7 @@ export interface IBlog {
   category: Types.ObjectId; // ref BlogCategory
   tags: string[];
   image: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   blogContent: any; // EditorJS JSON structure like product description
   status: "active" | "inactive";
 }

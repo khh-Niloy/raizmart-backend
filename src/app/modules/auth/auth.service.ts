@@ -2,9 +2,10 @@ import { IUser } from "../user/user.interface";
 import { User } from "../user/user.model";
 import { jwtServices } from "../../utils/jwt";
 import { JwtPayload } from "jsonwebtoken";
+import { logger } from "../../utils/logger";
 
 const userLoginService = async (playLoad: Partial<IUser>) => {
-    console.log(playLoad)
+    logger.log(playLoad)
     
   const { email, phone, password } = playLoad;
 
@@ -19,7 +20,7 @@ const userLoginService = async (playLoad: Partial<IUser>) => {
       ? { email }
       : { phone }
   );
-  // console.log(user);
+  // logger.log(user);
 
   if (!user) {
     throw new Error("Please register first");

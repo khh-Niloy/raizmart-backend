@@ -2,10 +2,12 @@ import { Request, Response } from "express";
 import { JwtPayload } from "jsonwebtoken";
 import { userServices } from "./user.service";
 import { cookiesService } from "../../utils/cookiesService";
+import { logger } from "../../utils/logger";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createUser = async (req: Request, res: Response) => {
   try {
-    console.log(req.body)
+    logger.log(req.body)
     const { newCreatedUser, accessToken, refreshToken } =
       await userServices.createUserService(req.body);
 
@@ -14,13 +16,13 @@ const createUser = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: "User created successfully",
-      data: newCreatedUser,
+      data: getConditionalData(newCreatedUser),
     });
   } catch (err) {
     res.status(500).json({
       success: false,
       message: "Internal server error",
-      error: err,
+      error: getConditionalData(err),
     });
   }
 };
@@ -32,13 +34,13 @@ const getUser = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "User fetched successfully",
-      data: user,
+      data: getConditionalData(user),
     });
   } catch (error) {
     res.status(500).json({
       success: false,
       message: "Internal server error",
-      error: error,
+      error: getConditionalData(error),
     });
   }
 };

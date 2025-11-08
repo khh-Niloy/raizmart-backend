@@ -3,6 +3,7 @@ import { envVars } from "./app/config/env";
 import { connectMongoose } from "./app/lib/connectMongoose";
 import { Server } from "http";
 import { seedSuperAdmin } from "./app/utils/seedSuperAdmin";
+import { logger } from "./app/utils/logger";
 
 let server: Server;
 
@@ -10,10 +11,10 @@ const startServer = async () => {
   try {
     await connectMongoose();
     server = app.listen(envVars.PORT, () => {
-      console.log(`Server is running on http://localhost:${envVars.PORT}`);
+      logger.log(`Server is running on http://localhost:${envVars.PORT}`);
     });
   } catch (error) {
-    console.error("Error starting server", error);
+    logger.error("Error starting server", error);
   }
 };
 
@@ -33,16 +34,16 @@ const graceFullyShutDown = () => {
 };
 
 process.on("unhandledRejection", (err) => {
-  console.log("Unhandled Rejecttion detected... Server shutting down..", err);
+  logger.log("Unhandled Rejecttion detected... Server shutting down..", err);
   graceFullyShutDown();
 });
 
 process.on("SIGTERM", () => {
-  console.log("SIGTERM signal recieved... Server shutting down..");
+  logger.log("SIGTERM signal recieved... Server shutting down..");
   graceFullyShutDown();
 });
 
 process.on("uncaughtException", (err) => {
-  console.log("Uncaught Exception detected... Server shutting down..", err);
+  logger.log("Uncaught Exception detected... Server shutting down..", err);
   graceFullyShutDown();
 });

@@ -1,8 +1,10 @@
 import { Request, Response } from "express";
 import { othersImageServices } from "./othersImage.service";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createOthersImages = async (req: Request, res: Response) => {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const files = (req as any).files; // Array of files from multer
     const redirectUrls = req.body.redirectUrls ? JSON.parse(req.body.redirectUrls) : [];
     
@@ -14,6 +16,7 @@ const createOthersImages = async (req: Request, res: Response) => {
     }
 
     // Create array of others image data
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const othersImageData = files.map((file: any, index: number) => ({
       imageUrl: file.path, // Cloudinary URL
       redirectUrl: redirectUrls[index] || undefined,
@@ -25,7 +28,7 @@ const createOthersImages = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: "Others images created successfully",
-      data: othersImages,
+      data: getConditionalData(othersImages),
     });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
@@ -38,9 +41,9 @@ const getAllOthersImages = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Others images fetched successfully",
-      data: othersImages,
+      data: getConditionalData(othersImages),
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

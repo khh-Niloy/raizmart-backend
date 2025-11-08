@@ -1,13 +1,16 @@
 import { Request, Response } from "express";
-import { z } from "zod";
 import { createOrderZodSchema } from "./order.validation";
 import { orderService } from "./order.service";
+import { logger } from "../../utils/logger";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createOrder = async (req: Request, res: Response) => {
   try {
     const parsed = await createOrderZodSchema.parseAsync(req.body);
 
     // Optional user via JWT middleware
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userId = (req.user as any)?.userId as string | undefined;
     if (!userId) {
       return res.status(401).json({ success: false, message: "Unauthorized" });
@@ -18,8 +21,9 @@ const createOrder = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: "Order created",
-      data: order,
+      data: getConditionalData(order),
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     const message = error?.issues?.[0]?.message || error?.message || "Failed to create order";
     res.status(400).json({ success: false, message });
@@ -28,17 +32,23 @@ const createOrder = async (req: Request, res: Response) => {
 
 const getMyOrders = async (req: Request, res: Response) => {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userId = (req.user as any)?.userId as string | undefined;
     if (!userId) {
       return res.status(401).json({ success: false, message: "Unauthorized" });
     }
-    console.log(userId);
+    logger.log(userId);
     const data = await orderService.getUserOrders(userId, {
       page: req.query.page as string | undefined,
       limit: req.query.limit as string | undefined,
       sort: req.query.sort as string | undefined,
     });
-    res.status(200).json({ success: true, message: "Orders fetched", ...data });
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
+    res.status(200).json({ success: true, message: "Orders fetched", ...responseData });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({ success: false, message: error.message || "Failed to fetch orders" });
   }
@@ -68,7 +78,12 @@ const getAllOrdersNoPagination = async (req: Request, res: Response) => {
       startDate: req.query.startDate as string | undefined,
       endDate: req.query.endDate as string | undefined,
     });
-    res.status(200).json({ success: true, message: "Orders fetched", ...data });
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
+    res.status(200).json({ success: true, message: "Orders fetched", ...responseData });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({ success: false, message: error.message || "Failed to fetch orders" });
   }
@@ -76,6 +91,7 @@ const getAllOrdersNoPagination = async (req: Request, res: Response) => {
 
 const getOrderById = async (req: Request, res: Response) => {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const user = (req.user as any) || {};
     const order = await orderService.getOrderById(req.params.id);
     const isAdmin = user?.role === "ADMIN";
@@ -83,7 +99,8 @@ const getOrderById = async (req: Request, res: Response) => {
     if (!isAdmin && !isOwner) {
       return res.status(403).json({ success: false, message: "Forbidden" });
     }
-    res.status(200).json({ success: true, message: "Order fetched", data: order });
+    res.status(200).json({ success: true, message: "Order fetched", data: getConditionalData(order) });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     const status = error.status || 400;
     res.status(status).json({ success: false, message: error.message || "Failed to fetch order" });
@@ -92,6 +109,7 @@ const getOrderById = async (req: Request, res: Response) => {
 
 const getOrderBySlug = async (req: Request, res: Response) => {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const user = (req.user as any) || {};
     const order = await orderService.getOrderBySlug(req.params.slug);
     const isAdmin = user?.role === "ADMIN";
@@ -99,7 +117,8 @@ const getOrderBySlug = async (req: Request, res: Response) => {
     if (!isAdmin && !isOwner) {
       return res.status(403).json({ success: false, message: "Forbidden" });
     }
-    res.status(200).json({ success: true, message: "Order fetched", data: order });
+    res.status(200).json({ success: true, message: "Order fetched", data: getConditionalData(order) });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     const status = error.status || 400;
     res.status(status).json({ success: false, message: error.message || "Failed to fetch order" });
@@ -126,6 +145,7 @@ const searchOrdersByUser = async (req: Request, res: Response) => {
     });
 
     const durationMs = Date.now() - startedAt;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const actor = (req.user as any) || {};
     const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip;
     const userAgent = req.headers["user-agent"] as string | undefined;
@@ -140,11 +160,17 @@ const searchOrdersByUser = async (req: Request, res: Response) => {
       page: pageStr ? Number(pageStr) : undefined,
       limit: limitStr ? Number(limitStr) : undefined,
       sort,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       resultsCount: Array.isArray((data as any)?.items) ? (data as any).items.length : undefined,
       durationMs,
     });
 
-    res.status(200).json({ success: true, message: "Orders searched successfully", ...data });
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
+    res.status(200).json({ success: true, message: "Orders searched successfully", ...responseData });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({ success: false, message: error.message || "Failed to search orders" });
   }

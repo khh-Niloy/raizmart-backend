@@ -1,5 +1,6 @@
 export const generateSkuFromManualVariant = (
   productName: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   attributeSelections: any[]
 ): string => {
   const namePrefix = productName.substring(0, 3).toUpperCase();

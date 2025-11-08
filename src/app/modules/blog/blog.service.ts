@@ -59,6 +59,7 @@ const updateBlogService = async (id: string, payload: Partial<IBlog>) => {
 
   // Handle category - only update if provided
   if (payload.category !== undefined) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     updateData.category = payload.category as any;
   }
 

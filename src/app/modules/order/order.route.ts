@@ -11,6 +11,7 @@ export const orderRoutes = Router();
 orderRoutes.post(
   "/",
   roleBasedProtection(...Object.values(Role)),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zodValidation(createOrderZodSchema as any),
   orderController.createOrder
 );

@@ -7,6 +7,7 @@ import {
 import { envVars } from "./env";
 import { User } from "../modules/user/user.model";
 import { Role } from "../modules/user/user.interface";
+import { logger } from "../utils/logger";
 
 passport.use(
   new GoogelStrategy(
@@ -56,7 +57,7 @@ passport.use(
 
         return done(null, user);
       } catch (error) {
-        console.log(error);
+        logger.log(error);
         return done(error);
       }
     }
@@ -72,7 +73,7 @@ passport.deserializeUser(async (id: string, done: any) => {
     const user = await User.findById(id);
     done(null, user);
   } catch (error) {
-    console.log(error);
+    logger.log(error);
     done(error);
   }
 });

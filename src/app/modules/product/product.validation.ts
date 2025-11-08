@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { z } from "zod";
 import { TechAttributeTypes } from "./product.interface";
 
@@ -86,6 +87,7 @@ export const createProductZodSchema = z.object({
       try {
         const parsed = JSON.parse(val);
         if (!Array.isArray(parsed)) return [];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return parsed.map((item: any, index: number) => {
           if (!item?.category || !item?.subCategory) {
             throw new Error(`categoryAssignments[${index}] missing category or subCategory`);
@@ -96,13 +98,14 @@ export const createProductZodSchema = z.object({
             subSubCategory: item?.subSubCategory ? String(item.subSubCategory) : undefined,
           };
         });
-      } catch (e: any) {
+      } catch {
         return [];
       }
     })
     .optional(),
   searchTags: z.string().optional(),
   brand: z.string().optional(),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   description: z.any().optional(),
   // Allow creating a product without attributes; accept either JSON string or array
   attributes: z
@@ -112,7 +115,7 @@ export const createProductZodSchema = z.object({
         const parsed = typeof val === "string" ? JSON.parse(val) : val;
         if (!Array.isArray(parsed)) return [];
         return parsed.map((attr: any) => productAttributeSchema.parse(attr));
-      } catch (_e) {
+      } catch {
         return [];
       }
     })
@@ -124,14 +127,16 @@ export const createProductZodSchema = z.object({
         const parsed = JSON.parse(val);
         if (!Array.isArray(parsed)) return [];
         // Validate each variant against the schema
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return parsed.map((variant: any, index: number) => {
           try {
             return manualVariantSchema.parse(variant);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           } catch (error: any) {
             throw new Error(`Invalid variant at index ${index}: ${error.message}`);
           }
         });
-      } catch (_e: any) {
+      } catch {
         return [];
       }
     })
@@ -144,7 +149,7 @@ export const createProductZodSchema = z.object({
         const parsed = JSON.parse(val);
         if (!Array.isArray(parsed)) return [];
         return parsed.map((spec: any) => specificationSchema.parse(spec));
-      } catch (_e) {
+      } catch {
         return [];
       }
     })
@@ -198,6 +203,7 @@ export const updateProductZodSchema = z.object({
       try {
         const parsed = JSON.parse(val);
         if (!Array.isArray(parsed)) return [];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return parsed.map((item: any, index: number) => {
           if (!item?.category || !item?.subCategory) {
             throw new Error(`categoryAssignments[${index}] missing category or subCategory`);
@@ -208,13 +214,14 @@ export const updateProductZodSchema = z.object({
             subSubCategory: item?.subSubCategory ? String(item.subSubCategory) : undefined,
           };
         });
-      } catch (e: any) {
+      } catch {
         return [];
       }
     })
     .optional(),
   searchTags: z.string().optional(),
   brand: z.string().optional(),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   description: z.any().optional(),
   // Allow updating attributes; accept either JSON string or array
   attributes: z
@@ -224,7 +231,7 @@ export const updateProductZodSchema = z.object({
         const parsed = typeof val === "string" ? JSON.parse(val) : val;
         if (!Array.isArray(parsed)) return undefined;
         return parsed.map((attr: any) => productAttributeSchema.parse(attr));
-      } catch (_e) {
+      } catch {
         return undefined;
       }
     })
@@ -236,14 +243,16 @@ export const updateProductZodSchema = z.object({
         const parsed = JSON.parse(val);
         if (!Array.isArray(parsed)) return undefined;
         // Validate each variant against the schema
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return parsed.map((variant: any, index: number) => {
           try {
             return manualVariantSchema.parse(variant);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           } catch (error: any) {
             throw new Error(`Invalid variant at index ${index}: ${error.message}`);
           }
         });
-      } catch (_e: any) {
+      } catch {
         return undefined;
       }
     })
@@ -255,7 +264,7 @@ export const updateProductZodSchema = z.object({
         const parsed = JSON.parse(val);
         if (!Array.isArray(parsed)) return undefined;
         return parsed.map((spec: any) => specificationSchema.parse(spec));
-      } catch (_e) {
+      } catch {
         return undefined;
       }
     })
@@ -296,7 +305,7 @@ export const updateProductZodSchema = z.object({
         const parsed = JSON.parse(val);
         if (!Array.isArray(parsed)) return undefined;
         return parsed.map((v) => String(v));
-      } catch (_e) {
+      } catch {
         return undefined;
       }
     })

@@ -10,6 +10,7 @@ export const createVariantFromSelections = (
   attributes: IProductAttribute[],
   variantData: ICreateVariant
 ): IVariant => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const attributeCombination: any[] = [];
 
   // Build attribute combination

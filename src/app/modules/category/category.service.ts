@@ -1,7 +1,7 @@
 import { ICategory } from "./category.interface";
 import { Category } from "./category.model";
 import { generateSlug } from "../../utils/slug";
-import { Types } from "mongoose";
+import { logger } from "../../utils/logger";
 
 const createCategoryService = async (payload: Partial<ICategory>) => {
   const { name, image } = payload;
@@ -28,10 +28,8 @@ const updateCategoryService = async (
   id: string,
   payload: Partial<ICategory>
 ) => {
-  const { name, image } = payload;
-  console.log("payload", payload);
-  // const typeMongooseId = new Types.ObjectId(id);
-  // console.log(typeMongooseId);
+  const { name } = payload;
+  logger.log("payload", payload);
   let slug;
   if (name) {
     slug = generateSlug(name);

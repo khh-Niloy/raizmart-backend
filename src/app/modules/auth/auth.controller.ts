@@ -5,6 +5,8 @@ import { authService } from "./auth.service";
 import { IUser } from "../user/user.interface";
 import { jwtServices } from "../../utils/jwt";
 import { envVars } from "../../config/env";
+import { logger } from "../../utils/logger";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const userLogin = async (req: Request, res: Response) => {
   try {
@@ -16,10 +18,10 @@ const userLogin = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "User logged in successfully",
-      data: user,
+      data: getConditionalData(user),
     });
   } catch (error) {
-    console.log(error);
+    logger.log(error);
     res.status(400).json({
       success: false,
       message: (error as Error).message,
@@ -52,7 +54,7 @@ const userLogin = async (req: Request, res: Response) => {
 
 const userLogOut = async (req: Request, res: Response) => {
   try {
-    console.log("userLogOut")
+    logger.log("userLogOut")
     cookiesService.clearCookie(res);
 
     res.status(200).json({
@@ -61,7 +63,7 @@ const userLogOut = async (req: Request, res: Response) => {
       data: null,
     });
   } catch (error) {
-    console.log(error);
+    logger.log(error);
     res.status(400).json({
       success: false,
       message: (error as Error).message,
@@ -85,7 +87,7 @@ const changePassword = async (req: Request, res: Response) => {
       data: null,
     });
   } catch (error) {
-    console.log(error);
+    logger.log(error);
     res.status(400).json({
       success: false,
       message: (error as Error).message,

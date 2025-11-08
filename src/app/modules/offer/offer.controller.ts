@@ -1,8 +1,10 @@
 import { Request, Response } from "express";
 import { offerServices } from "./offer.service";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createOffers = async (req: Request, res: Response) => {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const files = (req as any).files;
     const urlLinks = req.body.urlLinks ? JSON.parse(req.body.urlLinks) : [];
     const endAts = req.body.endAts ? JSON.parse(req.body.endAts) : [];
@@ -11,6 +13,7 @@ const createOffers = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: "At least one image is required" });
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const offersData = files.map((file: any, index: number) => {
       const endAtRaw = endAts[index];
       const endAtParsed = endAtRaw ? new Date(endAtRaw) : undefined;
@@ -28,7 +31,7 @@ const createOffers = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: "Offers created successfully",
-      data: created,
+      data: getConditionalData(created),
     });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
@@ -38,8 +41,8 @@ const createOffers = async (req: Request, res: Response) => {
 const getAllOffers = async (_req: Request, res: Response) => {
   try {
     const offers = await offerServices.getAllOffersService();
-    res.status(200).json({ success: true, message: "Offers fetched successfully", data: offers });
-  } catch (_error) {
+    res.status(200).json({ success: true, message: "Offers fetched successfully", data: getConditionalData(offers) });
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -51,7 +54,7 @@ const getOfferById = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Offer fetched successfully",
-      data: offer,
+      data: getConditionalData(offer),
     });
   } catch (error) {
     const errorMessage = (error as Error).message;
@@ -76,6 +79,7 @@ const updateOffer = async (req: Request, res: Response) => {
     }
 
     // Build update payload - only include fields that are provided
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const payload: any = {};
     
     // Handle imageUrl - only include if actually provided (not empty string)

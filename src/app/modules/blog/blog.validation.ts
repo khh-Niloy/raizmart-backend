@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 // Blog content validation schema for EditorJS structure
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const blogContentSchema = z.object({
   time: z.number().optional(),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   blocks: z.array(z.any()).min(1, "Blog content must have at least one block").optional(),
   version: z.string().optional(),
 }).passthrough(); // Allow additional properties

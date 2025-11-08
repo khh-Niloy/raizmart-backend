@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { blogServices } from "./blog.service";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createBlog = async (req: Request, res: Response) => {
   try {
@@ -40,7 +41,7 @@ const createBlog = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: "Blog created successfully",
-      data: blog,
+      data: getConditionalData(blog),
     });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
@@ -53,9 +54,9 @@ const getBlogs = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Blogs fetched successfully",
-      data: blogs,
+      data: getConditionalData(blogs),
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -67,7 +68,7 @@ const getBlogById = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Blog fetched successfully",
-      data: blog,
+      data: getConditionalData(blog),
     });
   } catch (error) {
     const errorMessage = (error as Error).message;
@@ -103,6 +104,7 @@ const updateBlog = async (req: Request, res: Response) => {
     // Build update payload - map frontend field names to backend field names
     // Frontend sends: title, content, thumbnail (file), tags (as JSON string)
     // Backend expects: blogTitle, blogContent, image, tags (as array)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const payload: Partial<any> = {};
 
     // Map title to blogTitle
@@ -141,7 +143,7 @@ const updateBlog = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Blog updated successfully",
-      data: updatedBlog,
+      data: getConditionalData(updatedBlog),
     });
   } catch (error) {
     const errorMessage = (error as Error).message;
