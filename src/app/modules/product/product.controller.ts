@@ -139,10 +139,12 @@ const getProductsBySlugs = async (req: Request, res: Response) => {
 const getProductBySlug = async (req: Request, res: Response) => {
   try {
     const { slug } = req.query as { slug?: string };
+    console.log("slug", slug);
     if (!slug) {
       return res.status(400).json({ success: false, message: "slug is required" });
     }
     const product = await productServices.getProductBySlugService(slug);
+    console.log("product", product);
     res.status(200).json({ success: true, message: "Product fetched", data: product });
   } catch (error: any) {
     const status = error.status || 404;

@@ -48,6 +48,6 @@ export const createVariantFromSelections = (
             ? Number((variantData.price * (1 - variantData.discountPercentage / 100)).toFixed(2))
             : undefined),
     stock: variantData.stock,
-    isActive: true,
+    isActive: variantData.isActive !== undefined ? variantData.isActive : true,
   };
 };

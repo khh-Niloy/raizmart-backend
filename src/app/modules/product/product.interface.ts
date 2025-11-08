@@ -61,6 +61,7 @@ export interface ICreateVariant {
   discountPercentage?: number; // Discount percentage (e.g., 10 for 10%)
   discountedPrice?: number; // Price after discount applied
   stock: number;
+  isActive?: boolean;
 }
 
 export interface Specification {

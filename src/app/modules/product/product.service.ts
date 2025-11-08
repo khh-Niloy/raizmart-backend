@@ -192,7 +192,10 @@ const getProductsService = async () => {
 
 const getFeaturedProductsService = async () => {
   try {
-    const products = await Product.find({ isFeatured: true })
+    const products = await Product.find({ 
+      isFeatured: true,
+      status: "active" // Only return active products
+    })
       .populate("category")
       .populate("subCategory")
       .populate("brand")
@@ -292,7 +295,9 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
   }
 
   // Build product filter by specificity across primary fields OR categoryAssignments
-  const filter: any = {};
+  const filter: any = {
+    status: "active", // Only return active products
+  };
   const or: any[] = [];
 
   if (categoryId || subcategoryId || subSubCategoryId) {
@@ -372,7 +377,10 @@ const searchProductsService = async (query: SearchQuery) => {
   }
 
   const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-  const filter = { $or: [{ name: re }, { searchTags: re }] } as any;
+  const filter = { 
+    $or: [{ name: re }, { searchTags: re }],
+    status: "active" // Only return active products
+  } as any;
 
   const [items, total] = await Promise.all([
     Product.find(filter)
@@ -393,7 +401,10 @@ const searchProductsService = async (query: SearchQuery) => {
 
 const getProductBySlugService = async (slug: string) => {
   try {
-    const product = await Product.findOne({ slug })
+    const product = await Product.findOne({ 
+      slug,
+      status: "active" // Only return active products
+    })
       .populate({ path: "category" })
       .populate({ path: "subCategory" })
       .populate({ path: "subSubCategory" })
@@ -456,11 +467,56 @@ const updateProductService = async (
   }
 
   // Handle variants update
-  let updatedVariants = product.variants;
+  // Convert to plain objects to ensure Mongoose can properly update nested arrays
+  let updatedVariants = product.variants.map((v: any) => 
+    v.toObject ? v.toObject() : { ...v }
+  ) as IVariant[];
   
-  // If manualVariants are provided, replace existing variants
+  // First, handle variant status updates (by SKU) - partial updates
+  const variantStatusUpdates = (body as any)?.variantStatusUpdates;
+  if (variantStatusUpdates !== undefined && Array.isArray(variantStatusUpdates) && variantStatusUpdates.length > 0) {
+    console.log("\n=== PROCESSING VARIANT STATUS UPDATES ===");
+    console.log("variantStatusUpdates received:", JSON.stringify(variantStatusUpdates, null, 2));
+    console.log("Current product variants:", JSON.stringify(product.variants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+    
+    variantStatusUpdates.forEach((statusUpdate: { sku: string; isActive: boolean }) => {
+      console.log(`\nLooking for variant with SKU: "${statusUpdate.sku}"`);
+      const variantIndex = updatedVariants.findIndex((v) => v.sku === statusUpdate.sku);
+      console.log(`Variant index found: ${variantIndex}`);
+      
+      if (variantIndex !== -1) {
+        const oldVariant = updatedVariants[variantIndex];
+        console.log(`Before update - SKU: ${oldVariant.sku}, isActive: ${oldVariant.isActive}`);
+        console.log(`Updating to isActive: ${statusUpdate.isActive}`);
+        
+        // Update only the isActive field for the matching variant, preserving all other fields
+        // Convert to plain object to ensure Mongoose can properly update it
+        const oldVariantObj = (oldVariant as any).toObject ? (oldVariant as any).toObject() : oldVariant;
+        const updatedVariant = {
+          ...oldVariantObj,
+          isActive: statusUpdate.isActive,
+        };
+        
+        updatedVariants[variantIndex] = updatedVariant as IVariant;
+        
+        console.log(`After update - SKU: ${updatedVariants[variantIndex].sku}, isActive: ${updatedVariants[variantIndex].isActive}`);
+        console.log(`Variant object type:`, typeof updatedVariants[variantIndex]);
+      } else {
+        console.warn(`Variant with SKU "${statusUpdate.sku}" not found in product variants!`);
+        console.log("Available SKUs:", product.variants.map(v => v.sku));
+      }
+    });
+    
+    console.log("\n=== FINAL UPDATED VARIANTS ===");
+    console.log(JSON.stringify(updatedVariants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+  }
+  
+  // If manualVariants are provided, replace existing variants (full replacement)
+  // IMPORTANT: This happens AFTER variantStatusUpdates, so if both are sent,
+  // manualVariants will overwrite status updates. Status updates should be applied AFTER manualVariants.
   if (body.manualVariants !== undefined) {
     if (Array.isArray(body.manualVariants) && body.manualVariants.length > 0) {
+      console.log("\n=== PROCESSING MANUAL VARIANTS (FULL REPLACEMENT) ===");
       const manualVariants: IVariant[] = [];
       body.manualVariants.forEach((variantData) => {
         const variant = createVariantFromSelections(
@@ -471,6 +527,22 @@ const updateProductService = async (
         manualVariants.push(variant);
       });
       updatedVariants = manualVariants; // Replace, don't append
+      console.log("Replaced variants with manualVariants. New count:", updatedVariants.length);
+      
+      // If variantStatusUpdates were also provided, re-apply them after manualVariants replacement
+      if (variantStatusUpdates !== undefined && Array.isArray(variantStatusUpdates) && variantStatusUpdates.length > 0) {
+        console.log("\n=== RE-APPLYING VARIANT STATUS UPDATES AFTER MANUAL VARIANTS ===");
+        variantStatusUpdates.forEach((statusUpdate: { sku: string; isActive: boolean }) => {
+          const variantIndex = updatedVariants.findIndex((v) => v.sku === statusUpdate.sku);
+          if (variantIndex !== -1) {
+            updatedVariants[variantIndex] = {
+              ...updatedVariants[variantIndex],
+              isActive: statusUpdate.isActive,
+            };
+            console.log(`Re-applied status update - SKU: ${statusUpdate.sku}, isActive: ${statusUpdate.isActive}`);
+          }
+        });
+      }
     } else if (Array.isArray(body.manualVariants) && body.manualVariants.length === 0) {
       // Empty array means clear all variants
       updatedVariants = [];
@@ -612,8 +684,15 @@ const updateProductService = async (
   if (searchTags !== product.searchTags) updateData.searchTags = searchTags;
   if (body.description !== undefined) updateData.description = body.description;
   if (body.attributes !== undefined) updateData.attributes = processedAttributes;
-  if (body.manualVariants !== undefined) updateData.variants = updatedVariants;
+  // Update variants if manualVariants or variantStatusUpdates are provided
+  if (body.manualVariants !== undefined || (body as any)?.variantStatusUpdates !== undefined) {
+    updateData.variants = updatedVariants;
+    console.log("\n=== SETTING UPDATE DATA VARIANTS ===");
+    console.log("updateData.variants count:", updatedVariants.length);
+    console.log("Variants with isActive:", JSON.stringify(updatedVariants.map(v => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+  }
   if (body.specifications !== undefined) updateData.specifications = body.specifications;
+  // Update status (active/inactive) - used for soft delete/visibility control
   if (body.status !== undefined) updateData.status = body.status;
   if (body.isFeatured !== undefined) updateData.isFeatured = body.isFeatured;
 
@@ -655,14 +734,63 @@ const updateProductService = async (
     }
   }
 
-  const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
-    new: true,
-    runValidators: true,
-  })
-    .populate("category")
-    .populate("subCategory")
-    .populate("subSubCategory")
-    .populate("brand");
+  console.log("\n=== FINAL UPDATE DATA ===");
+  console.log("updateData keys:", Object.keys(updateData));
+  if (updateData.variants) {
+    console.log("updateData.variants count:", updateData.variants.length);
+    console.log("updateData.variants:", JSON.stringify(updateData.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+  }
+  
+  // If variants need to be updated, use $set to explicitly update the variants array
+  // This ensures Mongoose properly updates nested array elements
+  let updatedProduct;
+  if (updateData.variants) {
+    // Build the update object with $set for variants and other fields
+    const updateQuery: any = {};
+    
+    // Use $set for variants to ensure proper array update
+    updateQuery.$set = { variants: updateData.variants };
+    
+    // Add all other fields to $set as well
+    const otherFields = { ...updateData };
+    delete otherFields.variants;
+    
+    if (Object.keys(otherFields).length > 0) {
+      updateQuery.$set = { ...updateQuery.$set, ...otherFields };
+    }
+    
+    console.log("\n=== UPDATE QUERY ===");
+    console.log("updateQuery keys:", Object.keys(updateQuery));
+    if (updateQuery.$set?.variants) {
+      console.log("updateQuery.$set.variants:", JSON.stringify(updateQuery.$set.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+    }
+    
+    updatedProduct = await Product.findByIdAndUpdate(
+      id,
+      updateQuery,
+      { new: true, runValidators: true }
+    )
+      .populate("category")
+      .populate("subCategory")
+      .populate("subSubCategory")
+      .populate("brand");
+  } else {
+    // No variants to update, proceed normally
+    updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
+      new: true,
+      runValidators: true,
+    })
+      .populate("category")
+      .populate("subCategory")
+      .populate("subSubCategory")
+      .populate("brand");
+  }
+
+  console.log("\n=== SAVED PRODUCT VARIANTS ===");
+  if (updatedProduct?.variants) {
+    console.log("Saved variants count:", updatedProduct.variants.length);
+    console.log("Saved variants:", JSON.stringify(updatedProduct.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
+  }
 
   return updatedProduct;
 };
