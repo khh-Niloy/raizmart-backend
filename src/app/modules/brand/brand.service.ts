@@ -3,21 +3,22 @@ import { Brand } from "./brand.model";
 import { Product } from "../product/product.model";
 import { parsePagination, buildMeta } from "../../utils/pagination";
 import { generateSlug } from "../../utils/slug";
+import { logger } from "../../utils/logger";
 
 const createBrandService = async (payload: Partial<IBrand>) => {
   const { name, image } = payload;
-  console.log("payload", payload);
+  logger.log("payload", payload);
   if (!name) {
     throw new Error("name is required");
   }
   const exists = await Brand.findOne({ name });
-  console.log("exists", exists);
+  logger.log("exists", exists);
   if (exists) {
     throw new Error("Brand with this name already exists");
   }
   const slug = generateSlug(name);
   const brand = await Brand.create({ name, slug, image });
-  console.log("brand", brand);
+  logger.log("brand", brand);
   return brand;
 };
 
@@ -30,6 +31,7 @@ const getBrandsService = async (
   // Accept either raw brand name or slug-like form ("apple-gadgets" -> "apple gadgets")
   const normalizedName = (brandName || "").replace(/-/g, " ").trim();
   if (!normalizedName) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const err: any = new Error("brandName is required");
     err.status = 400;
     throw err;
@@ -39,11 +41,13 @@ const getBrandsService = async (
   const nameRegex = new RegExp(`^${normalizedName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
   const brand = await Brand.findOne({ name: nameRegex }).lean();
   if (!brand) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const err: any = new Error("Brand not found");
     err.status = 404;
     throw err;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const filter: any = { brand: brand._id };
 
   const [items, total] = await Promise.all([
@@ -60,6 +64,7 @@ const getBrandsService = async (
   ]);
 
   const meta = buildMeta(total, page, limit);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const context = { brand: { _id: brand._id, name: brand.name } } as any;
 
   return { items, meta, context };

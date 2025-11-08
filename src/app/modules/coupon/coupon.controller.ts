@@ -1,10 +1,12 @@
 import { Request, Response } from "express";
 import { couponServices } from "./coupon.service";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createCoupon = async (req: Request, res: Response) => {
   try {
     const coupon = await couponServices.createCouponService(req.body);
-    res.status(201).json({ success: true, message: "Coupon created successfully", data: coupon });
+    res.status(201).json({ success: true, message: "Coupon created successfully", data: getConditionalData(coupon) });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({ success: false, message: error.message || "Failed to create coupon" });
   }
@@ -13,8 +15,8 @@ const createCoupon = async (req: Request, res: Response) => {
 const getAllCoupons = async (_req: Request, res: Response) => {
   try {
     const coupons = await couponServices.getAllCouponsService();
-    res.status(200).json({ success: true, message: "Coupons fetched successfully", data: coupons });
-  } catch (_error) {
+    res.status(200).json({ success: true, message: "Coupons fetched successfully", data: getConditionalData(coupons) });
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -26,7 +28,7 @@ const getCouponById = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Coupon fetched successfully",
-      data: coupon,
+      data: getConditionalData(coupon),
     });
   } catch (error) {
     const errorMessage = (error as Error).message;
@@ -44,6 +46,7 @@ const updateCoupon = async (req: Request, res: Response) => {
 
     // Zod validation middleware has already validated and transformed the data
     // Build update payload - only include fields that are provided
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const payload: Partial<any> = {};
 
     if (req.body.code !== undefined) {
@@ -80,7 +83,7 @@ const updateCoupon = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Coupon updated successfully",
-      data: updatedCoupon,
+      data: getConditionalData(updatedCoupon),
     });
   } catch (error) {
     const errorMessage = (error as Error).message;

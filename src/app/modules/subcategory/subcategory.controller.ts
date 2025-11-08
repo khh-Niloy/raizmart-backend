@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { subcategoryServices } from "./subcategory.service";
-import { multerUpload } from '../../config/multer.config';
+import { logger } from "../../utils/logger";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createSubcategory = async (req: Request, res: Response) => {
   try {
@@ -13,7 +14,7 @@ const createSubcategory = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: "Subcategory created successfully",
-      data: subcategory,
+      data: getConditionalData(subcategory),
     });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
@@ -26,9 +27,9 @@ const getSubcategories = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Subcategories fetched successfully",
-      data: subcategories,
+      data: getConditionalData(subcategories),
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -41,15 +42,15 @@ const updateSubcategory = async (req: Request, res: Response) => {
       imageUrl = req.file.path;
     }
     const payload = { ...req.body, image: imageUrl };
-    console.log("payload", payload);
+    logger.log("payload", payload);
     const subcategory = await subcategoryServices.updateSubcategoryService(id, payload);
     res.status(200).json({
       success: true,
       message: "Subcategory updated successfully",
-      data: subcategory,
+      data: getConditionalData(subcategory),
     });
   } catch (error) {
-    console.log("error", error);
+    logger.log("error", error);
     res.status(400).json({ success: false, message: (error as Error).message });
   }
 };

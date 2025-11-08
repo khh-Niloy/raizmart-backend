@@ -1,9 +1,11 @@
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type PaginationQuery = {
   page?: number | string;
   limit?: number | string;
   sort?: string;
 };
 
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type ParsedPagination = {
   page: number;
   limit: number;

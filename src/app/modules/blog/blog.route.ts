@@ -10,6 +10,7 @@ export const blogRoutes = Router();
 blogRoutes.post(
   "/",
   multerUpload.any(), // Handle any field names (title, category, content, tags, thumbnail)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zodValidation(createBlogZodSchema as any),
   blogController.createBlog
 );
@@ -24,6 +25,7 @@ blogRoutes.get("/:id", blogController.getBlogById);
 blogRoutes.patch(
   "/:id",
   multerUpload.any(), // Handle any field names (title, category, content, tags, thumbnail)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   zodValidation(updateBlogZodSchema as any),
   blogController.updateBlog
 );

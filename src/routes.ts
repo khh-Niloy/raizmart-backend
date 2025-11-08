@@ -13,6 +13,7 @@ import { othersImageRoutes } from "./app/modules/othersImage/othersImage.route";
 import { featuredItemRoutes } from "./app/modules/featuredItem/featuredItem.route";
 import { couponRoutes } from "./app/modules/coupon/coupon.route";
 import { offerRoutes } from "./app/modules/offer/offer.route";
+import { orderRoutes } from "./app/modules/order/order.route";
 
 export const routes = Router();
 
@@ -72,6 +73,10 @@ const allRoutes = [
   {
     path: "/offers",
     route: offerRoutes,
+  },
+  {
+    path: "/orders",
+    route: orderRoutes,
   },
 ];
 

@@ -5,7 +5,9 @@ import { createBlogCategoryZodSchema, updateBlogCategoryZodSchema } from "./blog
 
 export const blogCategoryRoutes = Router();
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 blogCategoryRoutes.post("/", zodValidation(createBlogCategoryZodSchema as any), blogCategoryController.createBlogCategory);
 blogCategoryRoutes.get("/", blogCategoryController.getBlogCategories);
 blogCategoryRoutes.get("/:id", blogCategoryController.getBlogCategoryById);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 blogCategoryRoutes.patch("/:id", zodValidation(updateBlogCategoryZodSchema as any), blogCategoryController.updateBlogCategory);

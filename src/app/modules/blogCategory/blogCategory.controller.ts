@@ -22,7 +22,7 @@ const getBlogCategories = async (_req: Request, res: Response) => {
       message: "Blog categories fetched successfully",
       data: blogCategories,
     });
-  } catch (_error) {
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -51,6 +51,7 @@ const updateBlogCategory = async (req: Request, res: Response) => {
     const { id } = req.params;
 
     // Build update payload - only include fields that are provided
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const payload: Partial<any> = {};
 
     if (req.body.name !== undefined) {

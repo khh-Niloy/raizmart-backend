@@ -6,6 +6,7 @@ import { createCouponZodSchema, updateCouponZodSchema } from "./coupon.validatio
 export const couponRoutes = Router();
 
 // POST /api/v1/coupons - Create coupon
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 couponRoutes.post("/", zodValidation(createCouponZodSchema as any), couponController.createCoupon);
 
 // GET /api/v1/coupons - Get all coupons
@@ -15,6 +16,7 @@ couponRoutes.get("/", couponController.getAllCoupons);
 couponRoutes.get("/:id", couponController.getCouponById);
 
 // PATCH /api/v1/coupons/:id - Update coupon (all fields optional)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 couponRoutes.patch("/:id", zodValidation(updateCouponZodSchema as any), couponController.updateCoupon);
 
 export default couponRoutes;

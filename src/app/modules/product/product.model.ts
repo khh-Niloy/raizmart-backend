@@ -61,7 +61,10 @@ const variantSchema = new Schema<IVariant>(
   {
     sku: { type: String, required: true, unique: true },
     attributeCombination: [variantCombinationSchema],
-    finalPrice: { type: Number, required: true },
+    // Allow number or string (e.g., "TBA")
+    finalPrice: { type: Schema.Types.Mixed, required: true },
+    discountPercentage: { type: Number, min: 0, max: 100 },
+    discountedPrice: { type: Number, min: 0 },
     stock: { type: Number, required: true, default: 0 },
     isActive: { type: Boolean, default: true },
   },
@@ -129,9 +132,12 @@ const productSchema = new Schema<IProduct>(
     descriptionImage: { type: String },
     // Video link for product video
     video: { type: String },
-    // Optional simple pricing without variants/attributes
-    price: { type: Number },
+    // Optional simple pricing without variants/attributes (allow string like "TBA")
+    price: { type: Schema.Types.Mixed },
     stock: { type: Number },
+    // Optional simple discount fields
+    discountPercentage: { type: Number, min: 0, max: 100 },
+    discountedPrice: { type: Number, min: 0 },
     isFreeDelivery: { type: Boolean, default: false },
   },
   {

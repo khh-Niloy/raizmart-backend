@@ -1,16 +1,18 @@
 import { Request, Response } from "express";
 import { productServices } from "./product.service";
+import { logger } from "../../utils/logger";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createProduct = async (req: Request, res: Response) => {
   try {
-    console.log('Raw req.body:', req.body);
-    console.log('Raw req.files:', req.files);
+    logger.log('Raw req.body:', req.body);
+    logger.log('Raw req.files:', req.files);
 
     const product = await productServices.createProductService(req.body, req.files as Express.Multer.File[]);
     res.status(201).json({
       success: true,
       message: "Product created successfully",
-      data: product,
+      data: getConditionalData(product),
     });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
@@ -23,9 +25,9 @@ const getProducts = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Products fetched successfully",
-      data: products,
+      data: getConditionalData(products),
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -36,9 +38,9 @@ const getFeaturedProducts = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Featured products fetched successfully",
-      data: products,
+      data: getConditionalData(products),
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -50,8 +52,9 @@ const getProductById = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Product fetched successfully",
-      data: product,
+      data: getConditionalData(product),
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(404).json({
       success: false,
@@ -71,8 +74,9 @@ const updateProduct = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Product updated successfully",
-      data: product,
+      data: getConditionalData(product),
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({
       success: false,
@@ -90,8 +94,9 @@ const toggleFeatured = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: `Product ${isFeatured ? 'added to' : 'removed from'} featured successfully`,
-      data: product,
+      data: getConditionalData(product),
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({
       success: false,
@@ -109,8 +114,9 @@ const toggleFreeDelivery = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: `Product ${isFreeDelivery ? 'set to' : 'unset from'} free delivery successfully`,
-      data: product,
+      data: getConditionalData(product),
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(400).json({
       success: false,
@@ -129,7 +135,12 @@ const getProductsBySlugs = async (req: Request, res: Response) => {
       limit: req.query.limit as string | undefined,
       sort: req.query.sort as string | undefined,
     });
-    res.status(200).json({ success: true, message: "Products fetched", ...data });
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
+    res.status(200).json({ success: true, message: "Products fetched", ...responseData });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     const status = error.status || 400;
     res.status(status).json({ success: false, message: error.message || "Failed to fetch products" });
@@ -139,11 +150,14 @@ const getProductsBySlugs = async (req: Request, res: Response) => {
 const getProductBySlug = async (req: Request, res: Response) => {
   try {
     const { slug } = req.query as { slug?: string };
+    logger.log("slug", slug);
     if (!slug) {
       return res.status(400).json({ success: false, message: "slug is required" });
     }
     const product = await productServices.getProductBySlugService(slug);
-    res.status(200).json({ success: true, message: "Product fetched", data: product });
+    logger.log("product", product);
+    res.status(200).json({ success: true, message: "Product fetched", data: getConditionalData(product) });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     const status = error.status || 404;
     res.status(status).json({ success: false, message: error.message || "Product not found" });
@@ -158,7 +172,12 @@ const searchProducts = async (req: Request, res: Response) => {
       limit: req.query.limit as string | undefined,
       sort: req.query.sort as string | undefined,
     });
-    res.status(200).json({ success: true, message: "Products fetched", ...data });
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
+    res.status(200).json({ success: true, message: "Products fetched", ...responseData });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     const status = error.status || 400;
     res.status(status).json({ success: false, message: error.message || "Failed to search products" });
@@ -171,8 +190,9 @@ const getAllProductsStock = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "All products stock fetched successfully",
-      data: stockData,
+      data: getConditionalData(stockData),
     });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
     res.status(500).json({
       success: false,

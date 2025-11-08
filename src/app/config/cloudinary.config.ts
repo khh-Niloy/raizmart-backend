@@ -1,6 +1,7 @@
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import { envVars } from "./env";
 import stream from "stream";
+import { logger } from "../utils/logger";
 
 cloudinary.config({
   cloud_name: envVars.CLOUDINARY_CLOUD_NAME,
@@ -39,7 +40,7 @@ export const uploadBufferToCloudinary = async (
     });
     /* eslint-disable @typescript-eslint/no-explicit-any */
   } catch (error: any) {
-    console.log(error);
+    logger.log(error);
     throw new Error(`Error uploading file ${error.message}`);
   }
 };
@@ -53,9 +54,9 @@ export const deleteImageFromCloudinary = async (url: string) => {
     if (match && match[1]) {
       const public_id = match[1];
       await cloudinary.uploader.destroy(public_id);
-      console.log(`File ${public_id} is deleted from cloudinary`);
+      logger.log(`File ${public_id} is deleted from cloudinary`);
     }
   } catch (error) {
-    console.log(error);
+    logger.log(error);
   }
 };

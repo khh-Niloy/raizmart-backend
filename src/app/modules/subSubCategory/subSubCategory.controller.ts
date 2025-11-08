@@ -1,6 +1,5 @@
 import { Request, Response } from "express";
 import { subSubCategoryServices } from "./subSubCategory.service";
-import { multerUpload } from '../../config/multer.config';
 
 const createSubSubCategory = async (req: Request, res: Response) => {
   try {
@@ -28,7 +27,7 @@ const getSubSubCategories = async (_req: Request, res: Response) => {
       message: "Sub-sub-categories fetched successfully",
       data: subSubCategories,
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

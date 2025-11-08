@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { brandServices } from "./brand.service";
-import { multerUpload } from '../../config/multer.config';
+import { logger } from "../../utils/logger";
+import { getConditionalData } from "../../utils/responseHelper";
 
 const createBrand = async (req: Request, res: Response) => {
   try {
@@ -13,10 +14,10 @@ const createBrand = async (req: Request, res: Response) => {
     res.status(201).json({
       success: true,
       message: "Brand created successfully",
-      data: brand,
+      data: getConditionalData(brand),
     });
   } catch (error) {
-    console.log("error", error);
+    logger.log("error", error);
     res.status(400).json({ success: false, message: (error as Error).message });
   }
 };
@@ -29,8 +30,12 @@ const getBrands = async (req: Request, res: Response) => {
       limit: req.query.limit as string | undefined,
       sort: req.query.sort as string | undefined,
     });
-    res.status(200).json({ success: true, message: "Products fetched", ...data });
-  } catch (error) {
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
+    res.status(200).json({ success: true, message: "Products fetched", ...responseData });
+  } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -47,7 +52,7 @@ const updateBrand = async (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Brand updated successfully",
-      data: brand,
+      data: getConditionalData(brand),
     });
   } catch (error) {
     res.status(400).json({ success: false, message: (error as Error).message });
@@ -57,8 +62,8 @@ const updateBrand = async (req: Request, res: Response) => {
 const getAllBrands = async (_req: Request, res: Response) => {
   try {
     const brands = await brandServices.getAllBrandsService();
-    res.status(200).json({ success: true, data: brands });
-  } catch (error) {
+    res.status(200).json({ success: true, data: getConditionalData(brands) });
+  } catch {
     res.status(500).json({ success: false, message: "Failed to fetch brands" });
   }
 };

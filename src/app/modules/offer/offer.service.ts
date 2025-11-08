@@ -58,6 +58,7 @@ const updateOfferService = async (id: string, payload: Partial<IOffer>) => {
         updateData.endAt = payload.endAt;
       } else {
         // Fallback: if somehow a non-Date was passed, try to convert it
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const endAtDate = new Date(payload.endAt as any);
         if (isNaN(endAtDate.getTime())) {
           throw new Error("Invalid endAt date format");

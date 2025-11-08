@@ -21,6 +21,9 @@ export interface IUser {
   isVerified?: boolean;
   role: Role;
   auths: IauthProvider[];
+  // Mongoose timestamps (added by schema with timestamps: true)
+  createdAt?: Date;
+  updatedAt?: Date;
   //   wishlist: Types.ObjectId[];
   //   cart: Types.ObjectId[];
 }

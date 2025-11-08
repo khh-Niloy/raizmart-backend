@@ -1,6 +1,9 @@
 import { NextFunction, Request, Response } from "express";
 import { ZodObject } from "zod";
+import { logger } from "../utils/logger";
+
 export const zodValidation =
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (zodSchema: ZodObject<any>) =>
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -12,7 +15,7 @@ export const zodValidation =
       req.body = await zodSchema.parseAsync(req.body)
       next();
     } catch (error) {
-      console.error('Zod validation error:', error);
+      logger.error('Zod validation error:', error);
       next(error);
     }
   };

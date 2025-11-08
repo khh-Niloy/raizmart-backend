@@ -10,6 +10,7 @@ export const createVariantFromSelections = (
   attributes: IProductAttribute[],
   variantData: ICreateVariant
 ): IVariant => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const attributeCombination: any[] = [];
 
   // Build attribute combination
@@ -38,8 +39,16 @@ export const createVariantFromSelections = (
       variantData.attributeSelections
     ),
     attributeCombination,
-    finalPrice: variantData.price, // Use direct price from frontend
+    finalPrice: variantData.price, // Use direct price from frontend (original price)
+    discountPercentage: variantData.discountPercentage, // Discount percentage if provided
+    // Compute discountedPrice if not provided and price is numeric
+    discountedPrice:
+      variantData.discountedPrice !== undefined
+        ? variantData.discountedPrice
+        : (typeof variantData.price === 'number' && typeof variantData.discountPercentage === 'number'
+            ? Number((variantData.price * (1 - variantData.discountPercentage / 100)).toFixed(2))
+            : undefined),
     stock: variantData.stock,
-    isActive: true,
+    isActive: variantData.isActive !== undefined ? variantData.isActive : true,
   };
 };
