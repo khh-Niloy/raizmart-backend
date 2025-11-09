@@ -3,6 +3,7 @@ import { createOrderZodSchema } from "./order.validation";
 import { orderService } from "./order.service";
 import { logger } from "../../utils/logger";
 import { getConditionalData } from "../../utils/responseHelper";
+import { generateOrdersPDF } from "../../utils/pdfGenerator";
 
 const createOrder = async (req: Request, res: Response) => {
   try {
@@ -176,6 +177,72 @@ const searchOrdersByUser = async (req: Request, res: Response) => {
   }
 };
 
+const downloadOrdersPDF = async (req: Request, res: Response) => {
+  try {
+    const startDate = req.query.startDate as string | undefined;
+    const endDate = req.query.endDate as string | undefined;
+
+    // Validate date range
+    if (!startDate || !endDate) {
+      return res.status(400).json({ 
+        success: false, 
+        message: "Both startDate and endDate are required" 
+      });
+    }
+
+    // Fetch orders based on date range
+    const data = await orderService.getAllOrdersNoPagination({
+      sort: req.query.sort as string | undefined,
+      status: req.query.status as string | undefined,
+      startDate,
+      endDate,
+    });
+
+    const orders = data.items || [];
+    
+    logger.log(`Generating PDF for ${orders.length} orders from ${startDate} to ${endDate}`);
+    
+    if (orders.length === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        message: "No orders found for the specified date range" 
+      });
+    }
+
+    // Generate PDF
+    const pdfBuffer = await generateOrdersPDF(orders as any[], {
+      startDate,
+      endDate,
+    });
+
+    if (!pdfBuffer || pdfBuffer.length === 0) {
+      logger.log("Error: PDF buffer is empty");
+      return res.status(500).json({ 
+        success: false, 
+        message: "Failed to generate PDF - empty buffer" 
+      });
+    }
+
+    logger.log(`PDF generated successfully, size: ${pdfBuffer.length} bytes`);
+
+    // Set response headers for PDF download
+    const filename = `orders_${startDate}_to_${endDate}.pdf`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Length", pdfBuffer.length.toString());
+
+    // Send PDF buffer
+    res.send(pdfBuffer);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    logger.log("PDF generation error:", error);
+    res.status(500).json({ 
+      success: false, 
+      message: error.message || "Failed to generate PDF" 
+    });
+  }
+};
+
 export const orderController = {
   createOrder,
   getMyOrders,
@@ -184,6 +251,7 @@ export const orderController = {
   getOrderById,
   getOrderBySlug,
   searchOrdersByUser,
+  downloadOrdersPDF,
 };
 
 

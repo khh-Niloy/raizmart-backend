@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@eslint/js": "^9.39.1",
+    "@types/pdfkit": "^0.17.3",
     "bcryptjs": "^3.0.2",
     "cloudinary": "^2.8.0",
     "cookie-parser": "^1.4.7",
@@ -39,6 +40,7 @@
     "multer-storage-cloudinary": "^4.0.0",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
+    "pdfkit": "^0.17.2",
     "typescript-eslint": "^8.46.3",
     "zod": "^4.1.12"
   }
