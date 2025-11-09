@@ -57,22 +57,52 @@ export const generateOrdersPDF = async (
   orders: IOrder[],
   options: PDFOptions = {}
 ): Promise<Buffer> => {
-  return new Promise((resolve, reject) => {
-    (async () => {
-      try {
-        // Use custom size with wider width (A4 width is 595, using 800 for more space)
-        const doc = new PDFDocument({ 
-          margin: 50, 
-          size: [750, 842] // Width: 750pt (A4 width is 595pt), Height: 842pt (A4 height)
-        });
-        const buffers: Buffer[] = [];
+  // Pre-fetch all images in parallel before generating PDF
+  const imageCache = new Map<string, Buffer>();
+  const imageUrls: string[] = [];
+  
+  // Collect all unique image URLs
+  for (const order of orders) {
+    for (const item of order.items || []) {
+      if (item.images && Array.isArray(item.images) && item.images.length > 0) {
+        const imageUrl = item.images[0];
+        if (imageUrl && typeof imageUrl === "string" && 
+            (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) &&
+            !imageCache.has(imageUrl)) {
+          imageUrls.push(imageUrl);
+        }
+      }
+    }
+  }
 
-        doc.on("data", buffers.push.bind(buffers));
-        doc.on("end", () => {
-          const pdfBuffer = Buffer.concat(buffers);
-          resolve(pdfBuffer);
-        });
-        doc.on("error", reject);
+  // Fetch all images in parallel
+  await Promise.all(
+    imageUrls.map(async (url) => {
+      try {
+        const buffer = await fetchImage(url);
+        imageCache.set(url, buffer);
+      } catch (error) {
+        // Silently fail - will use placeholder
+        console.error(`Failed to fetch image ${url}:`, error);
+      }
+    })
+  );
+
+  return new Promise((resolve, reject) => {
+    try {
+      // Use custom size with wider width (A4 width is 595, using 800 for more space)
+      const doc = new PDFDocument({ 
+        margin: 50, 
+        size: [750, 842] // Width: 750pt (A4 width is 595pt), Height: 842pt (A4 height)
+      });
+      const buffers: Buffer[] = [];
+
+      doc.on("data", buffers.push.bind(buffers));
+      doc.on("end", () => {
+        const pdfBuffer = Buffer.concat(buffers);
+        resolve(pdfBuffer);
+      });
+      doc.on("error", reject);
 
         // Header
         doc.fontSize(20).font("Helvetica-Bold").text("All Orders", 50, 50);
@@ -223,7 +253,7 @@ export const generateOrdersPDF = async (
             const cardWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
             doc.rect(50, itemCardY, cardWidth, 130).stroke("#E0E0E0"); // Increased height for better spacing
 
-            // Product image - try to load actual image
+            // Product image - use pre-fetched image from cache
             const imageX = 60;
             const imageY = itemCardY + 10;
             const imageSize = 60;
@@ -231,15 +261,12 @@ export const generateOrdersPDF = async (
             let imageLoaded = false;
             if (item.images && Array.isArray(item.images) && item.images.length > 0) {
               const imageUrl = item.images[0];
-              if (imageUrl && typeof imageUrl === "string" && (imageUrl.startsWith("http://") || imageUrl.startsWith("https://"))) {
-                try {
-                  // Fetch and embed image synchronously
-                  const imageBuffer = await fetchImage(imageUrl);
+              if (imageUrl && typeof imageUrl === "string") {
+                const imageBuffer = imageCache.get(imageUrl);
+                if (imageBuffer) {
+                  // Use cached image buffer
                   doc.image(imageBuffer, imageX, imageY, { width: imageSize, height: imageSize, fit: [imageSize, imageSize] });
                   imageLoaded = true;
-                } catch (error) {
-                  // Fallback to placeholder if image fails to load
-                  imageLoaded = false;
                 }
               }
             }
@@ -359,11 +386,10 @@ export const generateOrdersPDF = async (
           console.error("Error adding footer:", footerError);
         }
 
-        doc.end();
-      } catch (error) {
-        reject(error);
-      }
-    })();
+      doc.end();
+    } catch (error) {
+      reject(error);
+    }
   });
 };
 
