@@ -3,6 +3,8 @@ import { authController } from "./auth.controller";
 import passport from "passport";
 import { roleBasedProtection } from "../../middleware/roleBasedProtection";
 import { Role } from "../user/user.interface";
+import { zodValidation } from "../../middleware/zodValidate";
+import { resetPasswordZodSchema } from "./auth.validation";
 
 export const authRoutes = Router();
 
@@ -38,11 +40,15 @@ authRoutes.post("/change-password",
   authController.changePassword
 );
 
+authRoutes.post(
+  "/reset-password",
+  zodValidation(resetPasswordZodSchema),
+  authController.resetPassword
+);
+
 // authRoutes.post("/set-password",
 //   roleBasedProtection(...Object.values(Role)),
 //   authController.setPassword
 // );
 
 // authRoutes.post("/forget-password", authController.forgetPassword)
-
-// authRoutes.post("/reset-password", roleBasedProtection(...Object.values(Role)),  authController.resetPassword)

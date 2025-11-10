@@ -22,6 +22,9 @@ orderRoutes.get("/my", roleBasedProtection(...Object.values(Role)), orderControl
 // Admin: Get all orders (no pagination)
 orderRoutes.get("/", roleBasedProtection(Role.ADMIN), orderController.getAllOrdersNoPagination);
 
+// Admin: Download orders as PDF (requires date range)
+orderRoutes.get("/download-pdf", roleBasedProtection(Role.ADMIN), orderController.downloadOrdersPDF);
+
 // Admin: Search orders by user info (name, email, or phone)
 orderRoutes.get("/search", roleBasedProtection(Role.ADMIN), orderController.searchOrdersByUser);
 

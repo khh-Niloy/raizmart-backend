@@ -20,6 +20,11 @@ interface IEnvVars {
   GOOGLE_CALLBACK_URL: string;
   FRONTEND_URL: string;
   EXPRESS_SESSION: string;
+  SMTP_USER: string;
+  SMTP_PASS: string;
+  SMTP_PORT: string;
+  SMTP_HOST: string;
+  SMTP_FROM: string;
 }
 
 const loadEnvVars = (): IEnvVars => {
@@ -42,6 +47,11 @@ const loadEnvVars = (): IEnvVars => {
     "GOOGLE_CALLBACK_URL",
     "FRONTEND_URL",
     "EXPRESS_SESSION",
+    "SMTP_USER",
+    "SMTP_PASS",
+    "SMTP_PORT",
+    "SMTP_HOST",
+    "SMTP_FROM",
   ];
   requiredEnvVar.forEach((key) => {
     if (!process.env[key]) {
@@ -67,6 +77,11 @@ const loadEnvVars = (): IEnvVars => {
     GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL as string,
     FRONTEND_URL: process.env.FRONTEND_URL as string,
     EXPRESS_SESSION: process.env.EXPRESS_SESSION as string,
+    SMTP_USER: process.env.SMTP_USER as string,
+    SMTP_PASS: process.env.SMTP_PASS as string,
+    SMTP_PORT: process.env.SMTP_PORT as string,
+    SMTP_HOST: process.env.SMTP_HOST as string,
+    SMTP_FROM: process.env.SMTP_FROM as string,
   };
 };
 
