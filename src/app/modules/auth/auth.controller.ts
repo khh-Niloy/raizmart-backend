@@ -190,10 +190,10 @@ export const googleCallback = async (req: Request, res: Response) => {
   cookiesService.setCookie(res, accessToken, refreshToken);
 
   const redirectUrl = redirectPath
-    ? `${envVars.FRONTEND_URL}/${redirectPath}`
-    : envVars.FRONTEND_URL;
+    ? `https://www.raizmart.com/${redirectPath}`
+    : `https://www.raizmart.com/`;
 
-  logger.log("redirectUrl", redirectUrl);
+  // logger.log("redirectUrl", redirectUrl);
 
   res.redirect(redirectUrl);
 };
