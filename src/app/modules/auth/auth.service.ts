@@ -94,6 +94,27 @@ const changePassword = async (
   await user.save();
 };
 
+const resetPasswordService = async (email: string, newPassword: string) => {
+  if (!email || !newPassword) {
+    throw new Error("Email and newPassword are required");
+  }
+
+  const user = await User.findOne({ email });
+
+  if (!user) {
+    throw new Error("User not found");
+  }
+
+  if (user.isDeleted) {
+    throw new Error("User is deleted!");
+  }
+
+  const newHashedPassword = await jwtServices.generateHashedPass(newPassword);
+
+  user.password = newHashedPassword;
+  await user.save();
+};
+
 // const setPassword = async (password: string, userInfo: JwtPayload) => {
 //   const user = await User.findById(userInfo.userId);
 //
@@ -186,7 +207,7 @@ export const authService = {
   userLoginService,
   //   getNewAccessTokenService,
     changePassword,
+    resetPasswordService,
   //   setPassword,
   //   forgetPasswordService,
-  //   resetPasswordService
 };

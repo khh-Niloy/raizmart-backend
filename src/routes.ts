@@ -14,6 +14,7 @@ import { featuredItemRoutes } from "./app/modules/featuredItem/featuredItem.rout
 import { couponRoutes } from "./app/modules/coupon/coupon.route";
 import { offerRoutes } from "./app/modules/offer/offer.route";
 import { orderRoutes } from "./app/modules/order/order.route";
+import { forgetPassRoutes } from "./app/modules/forgetPass/forgetPass.route";
 
 export const routes = Router();
 
@@ -77,6 +78,10 @@ const allRoutes = [
   {
     path: "/orders",
     route: orderRoutes,
+  },
+  {
+    path: "/forget-password",
+    route: forgetPassRoutes,
   },
 ];
 

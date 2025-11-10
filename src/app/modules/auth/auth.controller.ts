@@ -190,13 +190,36 @@ export const googleCallback = async (req: Request, res: Response) => {
   res.redirect(`${envVars.FRONTEND_URL}/${redirectTo}`);
 };
 
+const resetPassword = async (req: Request, res: Response) => {
+  try {
+    const { email, newPassword } = req.body as {
+      email: string;
+      newPassword: string;
+    };
+
+    await authService.resetPasswordService(email, newPassword);
+
+    res.status(200).json({
+      success: true,
+      message: "Password reset successfully",
+      data: null,
+    });
+  } catch (error) {
+    logger.log(error);
+    res.status(400).json({
+      success: false,
+      message: (error as Error).message,
+    });
+  }
+};
+
 export const authController = {
   userLogin,
   //   getNewAccessToken,
     userLogOut,
     googleCallback,
     changePassword,
+    resetPassword,
   //   setPassword,
   //   forgetPassword,
-  //   resetPassword
 };
