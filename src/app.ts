@@ -21,10 +21,17 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 
-app.use(cors({
-  origin: ["http://localhost:3000", "http://localhost:3001"],
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: [
+      "http://localhost:3000",
+      "http://localhost:3001",
+      "http://www.raizmart.com",
+      "https://www.raizmart.com",
+    ],
+    credentials: true,
+  })
+);
 
 app.use("/api/v1", routes);
 
