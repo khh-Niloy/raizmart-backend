@@ -200,6 +200,33 @@ export const createOrderService = async (
   } as any;
 
   const created = await Order.create(orderDoc);
+
+  try {
+    for (const item of items) {
+      const productId = new Types.ObjectId(String(item.productId));
+      const updateResult = await Product.updateOne(
+        {
+          _id: productId,
+          variants: {
+            $elemMatch: { sku: item.sku, stock: { $gte: item.quantity } },
+          },
+        },
+        {
+          $inc: {
+            "variants.$.stock": -item.quantity,
+          },
+        }
+      );
+
+      if (updateResult.modifiedCount === 0) {
+        throw new Error(`Failed to decrement stock for SKU: ${item.sku}`);
+      }
+    }
+  } catch (error) {
+    await Order.findByIdAndDelete(created._id);
+    throw error;
+  }
+
   return created;
 };
 
