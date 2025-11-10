@@ -193,6 +193,8 @@ export const googleCallback = async (req: Request, res: Response) => {
     ? `${envVars.FRONTEND_URL}/${redirectPath}`
     : envVars.FRONTEND_URL;
 
+  logger.log("redirectUrl", redirectUrl);
+
   res.redirect(redirectUrl);
 };
 
