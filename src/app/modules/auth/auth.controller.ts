@@ -54,7 +54,7 @@ const userLogin = async (req: Request, res: Response) => {
 
 const userLogOut = async (req: Request, res: Response) => {
   try {
-    logger.log("userLogOut")
+    logger.log("userLogOut");
     cookiesService.clearCookie(res);
 
     res.status(200).json({
@@ -167,8 +167,10 @@ export const googleCallback = async (req: Request, res: Response) => {
   const redirectTo = (req.query.state ? req.query.state : "") as string;
   // console.log(redirectTo);
 
-  if (redirectTo.startsWith("/")) {
-    redirectTo.slice(1);
+  let redirectPath = redirectTo;
+
+  if (redirectPath.startsWith("/")) {
+    redirectPath = redirectPath.slice(1);
   }
 
   const { _id, email, role } = user as Partial<IUser>;
@@ -183,11 +185,15 @@ export const googleCallback = async (req: Request, res: Response) => {
     role: role,
   };
 
-  const { accessToken, refreshToken } = jwtServices.generateAccessRefreshToken(jwtPayload);
+  const { accessToken, refreshToken } =
+    jwtServices.generateAccessRefreshToken(jwtPayload);
   cookiesService.setCookie(res, accessToken, refreshToken);
 
+  const redirectUrl = redirectPath
+    ? `${envVars.FRONTEND_URL}/${redirectPath}`
+    : envVars.FRONTEND_URL;
 
-  res.redirect(`${envVars.FRONTEND_URL}/${redirectTo}`);
+  res.redirect(redirectUrl);
 };
 
 const resetPassword = async (req: Request, res: Response) => {
@@ -216,10 +222,10 @@ const resetPassword = async (req: Request, res: Response) => {
 export const authController = {
   userLogin,
   //   getNewAccessToken,
-    userLogOut,
-    googleCallback,
-    changePassword,
-    resetPassword,
+  userLogOut,
+  googleCallback,
+  changePassword,
+  resetPassword,
   //   setPassword,
   //   forgetPassword,
 };
