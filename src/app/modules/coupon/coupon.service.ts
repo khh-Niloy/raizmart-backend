@@ -3,9 +3,20 @@ import { Coupon } from "./coupon.model";
 
 const createCouponService = async (body: ICoupon) => {
   const payload: ICoupon = { ...body } as ICoupon;
+  
+  // Set discountValue to 0 for FREE_DELIVERY if not provided
+  if (payload.discountType === "FREE_DELIVERY") {
+    payload.discountValue = payload.discountValue ?? 0;
+  }
+  
   if (payload.discountType === "PERCENT" && payload.discountValue > 100) {
     throw new Error("Percentage discount cannot exceed 100%");
   }
+  
+  if (payload.discountType === "FREE_DELIVERY" && payload.discountValue !== 0) {
+    throw new Error("Free delivery coupons must have discountValue of 0");
+  }
+  
   const coupon = await Coupon.create(payload);
   return coupon;
 };
@@ -43,13 +54,19 @@ const updateCouponService = async (id: string, payload: Partial<ICoupon>) => {
     updateData.discountType = payload.discountType;
   }
 
-  // Handle discountValue - validate percentage if discountType is PERCENT
+  // Handle discountValue - validate percentage if discountType is PERCENT, or set to 0 for FREE_DELIVERY
   if (payload.discountValue !== undefined) {
     const discountType = payload.discountType || existingCoupon.discountType;
     if (discountType === "PERCENT" && payload.discountValue > 100) {
       throw new Error("Percentage discount cannot exceed 100%");
     }
+    if (discountType === "FREE_DELIVERY" && payload.discountValue !== 0) {
+      throw new Error("Free delivery coupons must have discountValue of 0");
+    }
     updateData.discountValue = payload.discountValue;
+  } else if (payload.discountType === "FREE_DELIVERY") {
+    // If changing to FREE_DELIVERY without specifying discountValue, set it to 0
+    updateData.discountValue = 0;
   }
 
   // Handle startDate - only update if provided
@@ -89,11 +106,50 @@ const updateCouponService = async (id: string, payload: Partial<ICoupon>) => {
   return updatedCoupon;
 };
 
+const validateCouponService = async (code: string) => {
+  // Find coupon by code (case-insensitive)
+  const coupon = await Coupon.findOne({ code: code.toUpperCase() });
+  
+  if (!coupon) {
+    throw new Error("Coupon not found");
+  }
+
+  // Check if coupon is active
+  if (coupon.status !== "active") {
+    throw new Error("Coupon is not active");
+  }
+
+  // Check if coupon is within valid date range
+  const now = new Date();
+  if (now < coupon.startDate) {
+    throw new Error("Coupon is not yet valid");
+  }
+
+  if (now > coupon.endDate) {
+    throw new Error("Coupon has expired");
+  }
+
+  // Return coupon value information
+  // For FREE_DELIVERY, only return discountType
+  if (coupon.discountType === "FREE_DELIVERY") {
+    return {
+      discountType: coupon.discountType,
+    };
+  }
+
+  // For PERCENT and FIXED, return both discountType and discountValue
+  return {
+    discountType: coupon.discountType,
+    discountValue: coupon.discountValue,
+  };
+};
+
 export const couponServices = {
   createCouponService,
   getAllCouponsService,
   getCouponByIdService,
   updateCouponService,
+  validateCouponService,
 };
 
 
