@@ -45,7 +45,31 @@ const getUser = async (req: Request, res: Response) => {
   }
 };
 
+const updateUser = async (req: Request, res: Response) => {
+  try {
+    const { userId } = (req.user as JwtPayload) || {};
+    const updatedUser = await userServices.updateUserService(userId as string, req.body);
+    res.status(200).json({
+      success: true,
+      message: "User updated successfully",
+      data: getConditionalData(updatedUser),
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") 
+      ? 404 
+      : errorMessage.includes("already exists") 
+      ? 409 
+      : 400;
+    res.status(statusCode).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
 export const userController = {
   createUser,
   getUser,
+  updateUser,
 };
