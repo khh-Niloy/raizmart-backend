@@ -57,3 +57,6 @@ productRoutes.patch("/:id/free-delivery", productController.toggleFreeDelivery);
 
 // PATCH /api/v1/products/:id/trends - Toggle/set trending
 productRoutes.patch("/:id/trends", productController.toggleTrending);
+
+// DELETE /api/v1/products/:id - Soft delete (set status to inactive)
+productRoutes.delete("/:id", productController.deleteProduct);

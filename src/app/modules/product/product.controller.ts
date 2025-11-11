@@ -19,6 +19,25 @@ const createProduct = async (req: Request, res: Response) => {
   }
 };
 
+const deleteProduct = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const product = await productServices.deleteProductService(id);
+    res.status(200).json({
+      success: true,
+      message: "Product deleted successfully",
+      data: getConditionalData(product),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    const status = error.message === "Product not found" ? 404 : 400;
+    res.status(status).json({
+      success: false,
+      message: error.message || "Failed to delete product",
+    });
+  }
+};
+
 const getNewArrivals = async (_req: Request, res: Response) => {
   try {
     const products = await productServices.getNewArrivalsService();
@@ -262,4 +281,5 @@ export const productController = {
   toggleFreeDelivery,
   toggleTrending,
   getAllProductsStock,
+  deleteProduct,
 };

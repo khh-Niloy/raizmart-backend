@@ -972,6 +972,14 @@ const getAllProductsStockService = async () => {
   return stockData;
 };
 
+const deleteProductService = async (id: string) => {
+  const product = await Product.findByIdAndDelete(id);
+  if (!product) {
+    throw new Error("Product not found");
+  }
+  return product;
+};
+
 export const productServices = {
   createProductService,
   getProductsService,
@@ -1002,4 +1010,5 @@ export const productServices = {
   toggleFreeDeliveryService,
   toggleTrendingService,
   getAllProductsStockService,
+  deleteProductService,
 };
