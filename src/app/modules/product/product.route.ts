@@ -17,6 +17,9 @@ productRoutes.post(
 // GET /api/v1/products - Get all products
 productRoutes.get("/", productController.getProducts);
 
+// GET /api/v1/products/new-arrivals - Get products from last 7 days
+productRoutes.get("/new-arrivals", productController.getNewArrivals);
+
 // GET /api/v1/products/by-slugs - Get products by category/subcategory/subSubCategory slugs (paginated)
 productRoutes.get("/by-slugs", productController.getProductsBySlugs);
 
@@ -28,6 +31,9 @@ productRoutes.get("/search", productController.searchProducts);
 
 // GET /api/v1/products/featured - Get featured products
 productRoutes.get("/featured", productController.getFeaturedProducts);
+
+// GET /api/v1/products/trend - Get trending products (isTrending: true)
+productRoutes.get("/trend", productController.getTrendingProducts);
 
 // GET /api/v1/products/stock - Get stock for all products
 productRoutes.get("/stock", productController.getAllProductsStock);
@@ -48,3 +54,6 @@ productRoutes.patch("/:id/featured", productController.toggleFeatured);
 
 // PATCH /api/v1/products/:id/free-delivery - Toggle/set free delivery
 productRoutes.patch("/:id/free-delivery", productController.toggleFreeDelivery);
+
+// PATCH /api/v1/products/:id/trends - Toggle/set trending
+productRoutes.patch("/:id/trends", productController.toggleTrending);

@@ -199,6 +199,27 @@ const getProductsService = async () => {
   }
 };
 
+const getNewArrivalsService = async () => {
+  try {
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+    const products = await Product.find({
+      createdAt: { $gte: sevenDaysAgo },
+      status: "active",
+    })
+      .populate("category")
+      .populate("subCategory")
+      .populate("brand")
+      .sort({ createdAt: -1 });
+
+    return products;
+  } catch (error) {
+    logger.error("Error in getNewArrivalsService:", error);
+    throw error;
+  }
+};
+
 const getFeaturedProductsService = async () => {
   try {
     const products = await Product.find({ 
@@ -855,6 +876,23 @@ const toggleFreeDeliveryService = async (id: string, isFreeDelivery: boolean) =>
   return product;
 };
 
+const toggleTrendingService = async (id: string, isTrending: boolean) => {
+  const product = await Product.findByIdAndUpdate(
+    id,
+    { isTrending },
+    { new: true, runValidators: true }
+  )
+    .populate("category")
+    .populate("subCategory")
+    .populate("brand");
+
+  if (!product) {
+    throw new Error("Product not found");
+  }
+
+  return product;
+};
+
 const getAllProductsStockService = async () => {
   const products = await Product.find()
     .select("name slug variants stock price status images attributes")
@@ -937,7 +975,24 @@ const getAllProductsStockService = async () => {
 export const productServices = {
   createProductService,
   getProductsService,
+  getNewArrivalsService,
   getFeaturedProductsService,
+  getTrendingProductsService: async () => {
+    try {
+      const products = await Product.find({
+        isTrending: true,
+        status: "active",
+      })
+        .populate("category")
+        .populate("subCategory")
+        .populate("brand")
+        .sort({ createdAt: -1 });
+      return products;
+    } catch (error) {
+      logger.error("Error in getTrendingProductsService:", error);
+      throw error;
+    }
+  },
   getProductsBySlugsService,
   searchProductsService,
   getProductByIdService,
@@ -945,5 +1000,6 @@ export const productServices = {
   updateProductService,
   toggleFeaturedService,
   toggleFreeDeliveryService,
+  toggleTrendingService,
   getAllProductsStockService,
 };

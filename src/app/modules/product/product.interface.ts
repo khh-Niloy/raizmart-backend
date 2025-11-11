@@ -106,4 +106,5 @@ export interface IProduct {
   createdAt: Date;
   updatedAt: Date;
   isFreeDelivery?: boolean;
+  isTrending?: boolean;
 }
