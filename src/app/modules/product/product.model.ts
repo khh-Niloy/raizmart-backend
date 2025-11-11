@@ -139,6 +139,7 @@ const productSchema = new Schema<IProduct>(
     discountPercentage: { type: Number, min: 0, max: 100 },
     discountedPrice: { type: Number, min: 0 },
     isFreeDelivery: { type: Boolean, default: false },
+    isTrending: { type: Boolean, default: false },
   },
   {
     timestamps: true,

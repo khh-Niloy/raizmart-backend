@@ -19,6 +19,38 @@ const createProduct = async (req: Request, res: Response) => {
   }
 };
 
+const deleteProduct = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const product = await productServices.deleteProductService(id);
+    res.status(200).json({
+      success: true,
+      message: "Product deleted successfully",
+      data: getConditionalData(product),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    const status = error.message === "Product not found" ? 404 : 400;
+    res.status(status).json({
+      success: false,
+      message: error.message || "Failed to delete product",
+    });
+  }
+};
+
+const getNewArrivals = async (_req: Request, res: Response) => {
+  try {
+    const products = await productServices.getNewArrivalsService();
+    res.status(200).json({
+      success: true,
+      message: "New arrivals fetched successfully",
+      data: getConditionalData(products),
+    });
+  } catch {
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
 const getProducts = async (_req: Request, res: Response) => {
   try {
     const products = await productServices.getProductsService();
@@ -38,6 +70,19 @@ const getFeaturedProducts = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Featured products fetched successfully",
+      data: getConditionalData(products),
+    });
+  } catch {
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+const getTrendingProducts = async (_req: Request, res: Response) => {
+  try {
+    const products = await productServices.getTrendingProductsService();
+    res.status(200).json({
+      success: true,
+      message: "Trending products fetched successfully",
       data: getConditionalData(products),
     });
   } catch {
@@ -125,6 +170,26 @@ const toggleFreeDelivery = async (req: Request, res: Response) => {
   }
 };
 
+const toggleTrending = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isTrending } = req.body;
+
+    const product = await productServices.toggleTrendingService(id, isTrending);
+    res.status(200).json({
+      success: true,
+      message: `Product ${isTrending ? 'set to' : 'unset from'} trending successfully`,
+      data: getConditionalData(product),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to toggle trending status",
+    });
+  }
+};
+
 const getProductsBySlugs = async (req: Request, res: Response) => {
   try {
     const data = await productServices.getProductsBySlugsService({
@@ -204,7 +269,9 @@ const getAllProductsStock = async (_req: Request, res: Response) => {
 export const productController = {
   createProduct,
   getProducts,
+  getNewArrivals,
   getFeaturedProducts,
+  getTrendingProducts,
   getProductsBySlugs,
   searchProducts,
   getProductBySlug,
@@ -212,5 +279,7 @@ export const productController = {
   updateProduct,
   toggleFeatured,
   toggleFreeDelivery,
+  toggleTrending,
   getAllProductsStock,
+  deleteProduct,
 };
