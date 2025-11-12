@@ -4,7 +4,6 @@ import { cookiesService } from "../../utils/cookiesService";
 import { authService } from "./auth.service";
 import { IUser } from "../user/user.interface";
 import { jwtServices } from "../../utils/jwt";
-import { envVars } from "../../config/env";
 import { logger } from "../../utils/logger";
 import { getConditionalData } from "../../utils/responseHelper";
 
@@ -28,29 +27,6 @@ const userLogin = async (req: Request, res: Response) => {
     });
   }
 };
-
-// const getNewAccessToken = async (req: Request, res: Response) => {
-//   try {
-//     const refreshToken = req.cookies.refreshToken;
-//     const newAccessToken = await authService.getNewAccessTokenService(
-//       refreshToken as string
-//     );
-//     setCookie(res, newAccessToken.newAccessToken);
-
-//     successResponse(res, {
-//       statusCode: 201,
-//       success: true,
-//       message: "new accees token created",
-//       data: newAccessToken,
-//     });
-//   } catch (error) {
-//     console.log(error);
-//     res.status(400).json({
-//       success: false,
-//       message: (error as Error).message,
-//     });
-//   }
-// };
 
 const userLogOut = async (req: Request, res: Response) => {
   try {
@@ -94,28 +70,6 @@ const changePassword = async (req: Request, res: Response) => {
     });
   }
 };
-
-// const setPassword = async (req: Request, res: Response) => {
-//   try {
-//     const { password } = req.body;
-//     const userInfo = req.user;
-
-//     await authService.setPassword(password, userInfo as JwtPayload);
-
-//     successResponse(res, {
-//       statusCode: 201,
-//       success: true,
-//       message: "password updated",
-//       data: null,
-//     });
-//   } catch (error) {
-//     console.log(error);
-//     res.status(400).json({
-//       success: false,
-//       message: (error as Error).message,
-//     });
-//   }
-// };
 
 // const forgetPassword = async (req: Request, res: Response) => {
 //   try {
@@ -193,8 +147,6 @@ export const googleCallback = async (req: Request, res: Response) => {
     ? `https://www.raizmart.com/${redirectPath}`
     : `https://www.raizmart.com/`;
 
-  // logger.log("redirectUrl", redirectUrl);
-
   res.redirect(redirectUrl);
 };
 
@@ -223,7 +175,6 @@ const resetPassword = async (req: Request, res: Response) => {
 
 export const authController = {
   userLogin,
-  //   getNewAccessToken,
   userLogOut,
   googleCallback,
   changePassword,
