@@ -19,3 +19,4 @@ categoryRoutes.patch(
   zodValidation(updateCategoryZodSchema),
   categoryController.updateCategory
 );
+categoryRoutes.delete("/:id", categoryController.deleteCategory);

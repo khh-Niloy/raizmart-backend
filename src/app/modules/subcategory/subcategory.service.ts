@@ -41,10 +41,19 @@ const updateSubcategoryService = async (id: string, payload: Partial<ISubcategor
   return subcategory;
 };
 
+const deleteSubcategoryService = async (id: string) => {
+  const subcategory = await Subcategory.findByIdAndDelete(id);
+  if (!subcategory) {
+    throw new Error("Subcategory not found");
+  }
+  return subcategory;
+};
+
 export const subcategoryServices = {
   createSubcategoryService,
   getSubcategoriesService,
   updateSubcategoryService,
+  deleteSubcategoryService,
 };
 
 

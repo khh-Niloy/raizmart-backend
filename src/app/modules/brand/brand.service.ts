@@ -103,9 +103,18 @@ const getAllBrandsService = async () => {
   return await Brand.find().lean();
 };
 
+const deleteBrandService = async (id: string) => {
+  const brand = await Brand.findByIdAndDelete(id);
+  if (!brand) {
+    throw new Error("Brand not found");
+  }
+  return brand;
+};
+
 export const brandServices = {
   createBrandService,
   getBrandsService,
   updateBrandService,
   getAllBrandsService,
+  deleteBrandService,
 };

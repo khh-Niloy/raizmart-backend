@@ -1,13 +1,17 @@
 import { Router } from "express";
 import { couponController } from "./coupon.controller";
 import { zodValidation } from "../../middleware/zodValidate";
-import { createCouponZodSchema, updateCouponZodSchema } from "./coupon.validation";
+import { createCouponZodSchema, updateCouponZodSchema, validateCouponZodSchema } from "./coupon.validation";
 
 export const couponRoutes = Router();
 
 // POST /api/v1/coupons - Create coupon
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 couponRoutes.post("/", zodValidation(createCouponZodSchema as any), couponController.createCoupon);
+
+// POST /api/v1/coupons/validate - Validate coupon and return value
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+couponRoutes.post("/validate", zodValidation(validateCouponZodSchema as any), couponController.validateCoupon);
 
 // GET /api/v1/coupons - Get all coupons
 couponRoutes.get("/", couponController.getAllCoupons);

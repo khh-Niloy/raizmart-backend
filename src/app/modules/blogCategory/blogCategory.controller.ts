@@ -76,9 +76,29 @@ const updateBlogCategory = async (req: Request, res: Response) => {
   }
 };
 
+const deleteBlogCategory = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const blogCategory = await blogCategoryServices.deleteBlogCategoryService(id);
+    res.status(200).json({
+      success: true,
+      message: "Blog category deleted successfully",
+      data: blogCategory,
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 400;
+    res.status(statusCode).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
 export const blogCategoryController = {
   createBlogCategory,
   getBlogCategories,
   getBlogCategoryById,
   updateBlogCategory,
+  deleteBlogCategory,
 };

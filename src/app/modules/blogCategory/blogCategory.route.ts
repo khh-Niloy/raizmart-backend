@@ -11,3 +11,4 @@ blogCategoryRoutes.get("/", blogCategoryController.getBlogCategories);
 blogCategoryRoutes.get("/:id", blogCategoryController.getBlogCategoryById);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 blogCategoryRoutes.patch("/:id", zodValidation(updateBlogCategoryZodSchema as any), blogCategoryController.updateBlogCategory);
+blogCategoryRoutes.delete("/:id", blogCategoryController.deleteBlogCategory);

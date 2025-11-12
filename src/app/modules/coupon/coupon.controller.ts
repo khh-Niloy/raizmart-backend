@@ -95,11 +95,31 @@ const updateCoupon = async (req: Request, res: Response) => {
   }
 };
 
+const validateCoupon = async (req: Request, res: Response) => {
+  try {
+    const { code } = req.body;
+    const couponData = await couponServices.validateCouponService(code);
+    res.status(200).json({
+      success: true,
+      message: "Coupon is valid",
+      data: getConditionalData(couponData),
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 400;
+    res.status(statusCode).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
 export const couponController = {
   createCoupon,
   getAllCoupons,
   getCouponById,
   updateCoupon,
+  validateCoupon,
 };
 
 

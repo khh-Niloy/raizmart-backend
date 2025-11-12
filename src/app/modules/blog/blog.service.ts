@@ -96,9 +96,18 @@ const updateBlogService = async (id: string, payload: Partial<IBlog>) => {
   return updatedBlog;
 };
 
+const deleteBlogService = async (id: string) => {
+  const blog = await Blog.findByIdAndDelete(id);
+  if (!blog) {
+    throw new Error("Blog not found");
+  }
+  return blog;
+};
+
 export const blogServices = {
   createBlogService,
   getBlogsService,
   getBlogByIdService,
   updateBlogService,
+  deleteBlogService,
 };

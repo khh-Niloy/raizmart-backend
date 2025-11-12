@@ -43,8 +43,17 @@ const updateCategoryService = async (
   return category;
 };
 
+const deleteCategoryService = async (id: string) => {
+  const category = await Category.findByIdAndDelete(id);
+  if (!category) {
+    throw new Error("Category not found");
+  }
+  return category;
+};
+
 export const categoryServices = {
   createCategoryService,
   getCategoriesService,
   updateCategoryService,
+  deleteCategoryService,
 };

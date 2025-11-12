@@ -29,3 +29,6 @@ blogRoutes.patch(
   zodValidation(updateBlogZodSchema as any),
   blogController.updateBlog
 );
+
+// DELETE /api/v1/blogs/:id - Delete blog
+blogRoutes.delete("/:id", blogController.deleteBlog);

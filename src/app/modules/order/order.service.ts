@@ -154,6 +154,7 @@ export const createOrderService = async (
 
   // Coupon application (by code text from client)
   let couponDiscount = 0;
+  let isFreeDeliveryCoupon = false;
   const rawCode = body.coupon?.code ?? null;
   if (rawCode && typeof rawCode === "string" && rawCode.trim() !== "") {
     const code = rawCode.trim().toUpperCase();
@@ -162,17 +163,25 @@ export const createOrderService = async (
     if (coupon) {
       if (coupon.discountType === "PERCENT") {
         couponDiscount = round2(subtotalAfterItemDiscount * (coupon.discountValue / 100));
-      } else {
+      } else if (coupon.discountType === "FIXED") {
         couponDiscount = round2(Math.min(coupon.discountValue, subtotalAfterItemDiscount));
+      } else if (coupon.discountType === "FREE_DELIVERY") {
+        // Free delivery coupon: no discount on items, but shipping will be free
+        isFreeDeliveryCoupon = true;
+        couponDiscount = 0;
       }
     }
   }
   const discountTotal = round2(itemDiscountTotal + couponDiscount);
 
   // Shipping: compute by division when COURIER (Dhaka=60, otherwise=120). Ignore client charge
+  // If free delivery coupon is applied, shipping is free
   const resolveDivision = (d?: string) => (d || "").trim().toLowerCase();
   const normalizedDivision = resolveDivision(body.delivery?.division);
-  const shippingTotal = body.delivery.method === "COURIER" ? (normalizedDivision === "dhaka" ? 60 : 120) : 0;
+  let shippingTotal = 0;
+  if (!isFreeDeliveryCoupon && body.delivery.method === "COURIER") {
+    shippingTotal = normalizedDivision === "dhaka" ? 60 : 120;
+  }
 
   const grandTotal = round2(itemSubtotal - discountTotal + shippingTotal);
 

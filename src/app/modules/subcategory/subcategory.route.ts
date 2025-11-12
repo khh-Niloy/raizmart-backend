@@ -22,3 +22,4 @@ subcategoryRoutes.patch(
   zodValidation(updateSubcategoryZodSchema),
   subcategoryController.updateSubcategory
 );
+subcategoryRoutes.delete("/:id", subcategoryController.deleteSubcategory);
