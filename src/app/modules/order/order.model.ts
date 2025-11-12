@@ -57,6 +57,7 @@ const orderSchema = new Schema<IOrder>(
       method: { type: String, enum: ["COD", "CARD", "BKASH", "NAGAD"], required: true },
     },
     couponCode: { type: String, default: null },
+    invoiceUrl: { type: String, default: null },
     items: { type: [orderItemSchema], required: true },
     totals: {
       subtotal: { type: Number, required: true },

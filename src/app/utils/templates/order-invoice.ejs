@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Order Invoice</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 32px 0;
+        font-family: "Helvetica Neue", Arial, sans-serif;
+        background-color: #f4f6fb;
+        color: #1f2933;
+      }
+      .wrapper {
+        width: 100%;
+      }
+      .container {
+        max-width: 640px;
+        margin: 0 auto;
+        background-color: #ffffff;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+        border: 1px solid #e1e4ef;
+      }
+      .top-bar {
+        background: linear-gradient(120deg, #1d4ed8, #0f172a);
+        padding: 32px;
+        color: #ffffff;
+      }
+      .top-bar h1 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 600;
+      }
+      .top-bar span {
+        display: block;
+        margin-top: 8px;
+        font-size: 14px;
+        opacity: 0.85;
+      }
+      .content {
+        padding: 32px;
+      }
+      .section-title {
+        font-size: 18px;
+        margin: 0 0 12px;
+        font-weight: 600;
+      }
+      .card {
+        border: 1px solid #e2e7f1;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 24px;
+        background-color: #f9fbff;
+      }
+      p {
+        margin: 0 0 14px;
+        font-size: 15px;
+        line-height: 1.6;
+      }
+      .summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      .summary-table tr td {
+        padding: 10px 0;
+      }
+      .summary-table tr td:first-child {
+        color: #64748b;
+      }
+      .summary-table tr td:last-child {
+        text-align: right;
+        font-weight: 600;
+      }
+      .summary-table tr:not(:last-child) td {
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .summary-table tr.total td {
+        border-top: 2px solid #1d4ed8;
+        color: #0f172a;
+        font-size: 16px;
+      }
+      .items-card {
+        border: 1px solid #e2e7f1;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .items-header {
+        background-color: #f1f5f9;
+        padding: 16px 20px;
+        font-weight: 600;
+        font-size: 15px;
+        color: #0f172a;
+      }
+      .item-row {
+        padding: 18px 20px;
+        border-top: 1px solid #e2e8f0;
+      }
+      .item-title {
+        font-weight: 600;
+        font-size: 15px;
+        margin-bottom: 8px;
+      }
+      .item-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        font-size: 13px;
+        color: #64748b;
+      }
+      .footer {
+        padding: 24px 32px 32px;
+        font-size: 12px;
+        color: #6b7280;
+        background-color: #f9fafc;
+        border-top: 1px solid #e2e8f0;
+      }
+      .footer strong {
+        color: #1d4ed8;
+      }
+      @media only screen and (max-width: 600px) {
+        body {
+          padding: 16px;
+        }
+        .content,
+        .footer {
+          padding: 24px;
+        }
+        .item-meta {
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrapper">
+      <div class="container">
+        <div class="top-bar">
+          <h1>Invoice: <%= orderSlug %></h1>
+          <span>Issued on <%= orderDate %></span>
+        </div>
+        <div class="content">
+          <h2 class="section-title">Hello <%= customerName %>,</h2>
+          <p>
+            Thank you for choosing <strong>Raizmart</strong>. We are pleased to confirm that your order
+            <strong><%= orderSlug %></strong> has been received. Your detailed invoice is attached for your records.
+          </p>
+          <div class="card">
+            <h3 class="section-title" style="font-size:16px;">Order Details</h3>
+            <p>
+              <strong>Payment method:</strong> <%= paymentMethod %><br />
+              <strong>Delivery method:</strong> <%= deliveryMethod %> &nbsp;•&nbsp; <strong>Division:</strong> <%= deliveryDivision %><br />
+              <strong>Delivery charge:</strong> <%= deliveryCharge %>
+            </p>
+          </div>
+          <div class="card">
+            <h3 class="section-title" style="font-size:16px;">Order Summary</h3>
+            <table class="summary-table">
+              <tr>
+                <td>Subtotal</td>
+                <td><%= totals.subtotal %></td>
+              </tr>
+              <tr>
+                <td>Product discount</td>
+                <td>- <%= totals.itemDiscountTotal %></td>
+              </tr>
+              <tr>
+                <td>Coupon discount</td>
+                <td>- <%= totals.couponDiscount %></td>
+              </tr>
+              <tr>
+                <td>Shipping</td>
+                <td><%= totals.shippingTotal %></td>
+              </tr>
+              <tr class="total">
+                <td>Grand total</td>
+                <td><%= totals.grandTotal %></td>
+              </tr>
+            </table>
+          </div>
+          <% if (items && items.length) { %>
+            <div class="items-card">
+              <div class="items-header">Items in this order</div>
+              <% items.forEach(function(item) { %>
+                <div class="item-row">
+                  <div class="item-title"><%= item.name %></div>
+                  <div class="item-meta">
+                    <span><strong>Quantity:</strong> <%= item.quantity %></span>
+                    <span><strong>Unit price:</strong> <%= item.unitPriceFinal %></span>
+                    <span><strong>Line total:</strong> <%= item.lineTotal %></span>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+          <% } %>
+          <p style="margin-top:24px;">
+            A PDF copy of the invoice has been attached for your convenience. If you have any questions or need assistance,
+            simply reply to this email and our support team will be happy to help.
+          </p>
+        </div>
+        <div class="footer">
+          <p>
+            <strong>Raizmart</strong><br />
+            Thank you for being part of our community. We appreciate your business and hope to serve you again soon.
+          </p>
+          <p style="margin-top:12px;">This email was sent automatically. Please keep the attached invoice for your records.</p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
+

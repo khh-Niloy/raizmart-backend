@@ -56,6 +56,7 @@ export interface IOrder {
   delivery: OrderDelivery;
   payment: OrderPayment;
   couponCode?: string | null;
+  invoiceUrl?: string | null;
   items: OrderItem[];
   totals: {
     subtotal: number;
