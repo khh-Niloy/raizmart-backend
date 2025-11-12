@@ -25,6 +25,7 @@ interface IEnvVars {
   SMTP_PORT: string;
   SMTP_HOST: string;
   SMTP_FROM: string;
+  GOOGLE_SCRIPT_URL: string;
 }
 
 const loadEnvVars = (): IEnvVars => {
@@ -52,6 +53,7 @@ const loadEnvVars = (): IEnvVars => {
     "SMTP_PORT",
     "SMTP_HOST",
     "SMTP_FROM",
+    "GOOGLE_SCRIPT_URL",
   ];
   requiredEnvVar.forEach((key) => {
     if (!process.env[key]) {
@@ -82,6 +84,7 @@ const loadEnvVars = (): IEnvVars => {
     SMTP_PORT: process.env.SMTP_PORT as string,
     SMTP_HOST: process.env.SMTP_HOST as string,
     SMTP_FROM: process.env.SMTP_FROM as string,
+    GOOGLE_SCRIPT_URL: process.env.GOOGLE_SCRIPT_URL as string,
   };
 };
 
