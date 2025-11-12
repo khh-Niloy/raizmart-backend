@@ -6,6 +6,9 @@ import { IOrder, OrderItem } from "./order.interface";
 import { Coupon } from "../coupon/coupon.model";
 import { User } from "../user/user.model";
 import { parsePagination, buildMeta } from "../../utils/pagination";
+import { generateOrdersPDF } from "../../utils/pdfGenerator";
+import { sendEmail } from "../../utils/sendEmail";
+import { uploadBufferToCloudinary } from "../../config/cloudinary.config";
 import { OrderSearchLog } from "./orderSearchLog.model";
 
 interface CreateOrderInput {
@@ -18,7 +21,7 @@ interface CreateOrderInput {
   idempotencyKey?: string;
   clientReferenceId?: string;
   notes?: string;
-};
+}
 
 const toNumber = (v: unknown): number | null => {
   const n = Number(v);
@@ -31,7 +34,8 @@ const fmtBDT = (v: unknown): string => {
   const n = Number(v);
   return Number.isFinite(n) ? `৳ ${Math.round(n)}` : "৳ 0";
 };
-const fmtPct = (p?: number): string => (typeof p === "number" ? `${round2(p)}%` : "0%");
+const fmtPct = (p?: number): string =>
+  typeof p === "number" ? `${round2(p)}%` : "0%";
 
 const generateOrderSlug = (): string => {
   // const ts = Date.now().toString(36).toUpperCase();
@@ -104,12 +108,18 @@ export const createOrderService = async (
     let images: string[] = [];
     if (variant.attributeCombination && product.attributes) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const colorAttr = variant.attributeCombination.find((a: any) => a.attributeType === "color");
+      const colorAttr = variant.attributeCombination.find(
+        (a: any) => a.attributeType === "color"
+      );
       if (colorAttr) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const attr = (product.attributes || []).find((a: any) => a.type === "color");
+        const attr = (product.attributes || []).find(
+          (a: any) => a.type === "color"
+        );
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const val = attr?.values?.find((v: any) => v.value === colorAttr.attributeValue);
+        const val = attr?.values?.find(
+          (v: any) => v.value === colorAttr.attributeValue
+        );
         if (val?.images && Array.isArray(val.images) && val.images.length > 0) {
           images = val.images;
         }
@@ -149,7 +159,9 @@ export const createOrderService = async (
 
   // Totals
   const itemSubtotal = round2(items.reduce((s, it) => s + it.lineSubtotal, 0));
-  const itemDiscountTotal = round2(items.reduce((s, it) => s + it.lineDiscount, 0));
+  const itemDiscountTotal = round2(
+    items.reduce((s, it) => s + it.lineDiscount, 0)
+  );
   const subtotalAfterItemDiscount = round2(itemSubtotal - itemDiscountTotal);
 
   // Coupon application (by code text from client)
@@ -159,12 +171,21 @@ export const createOrderService = async (
   if (rawCode && typeof rawCode === "string" && rawCode.trim() !== "") {
     const code = rawCode.trim().toUpperCase();
     const now = new Date();
-    const coupon = await Coupon.findOne({ code, status: "active", startDate: { $lte: now }, endDate: { $gte: now } }).lean();
+    const coupon = await Coupon.findOne({
+      code,
+      status: "active",
+      startDate: { $lte: now },
+      endDate: { $gte: now },
+    }).lean();
     if (coupon) {
       if (coupon.discountType === "PERCENT") {
-        couponDiscount = round2(subtotalAfterItemDiscount * (coupon.discountValue / 100));
+        couponDiscount = round2(
+          subtotalAfterItemDiscount * (coupon.discountValue / 100)
+        );
       } else if (coupon.discountType === "FIXED") {
-        couponDiscount = round2(Math.min(coupon.discountValue, subtotalAfterItemDiscount));
+        couponDiscount = round2(
+          Math.min(coupon.discountValue, subtotalAfterItemDiscount)
+        );
       } else if (coupon.discountType === "FREE_DELIVERY") {
         // Free delivery coupon: no discount on items, but shipping will be free
         isFreeDeliveryCoupon = true;
@@ -191,7 +212,11 @@ export const createOrderService = async (
     status: "REQUESTED",
     currency: "BDT",
     customer: body.customer,
-    delivery: { method: body.delivery.method, division: normalizedDivision, charge: shippingTotal },
+    delivery: {
+      method: body.delivery.method,
+      division: normalizedDivision,
+      charge: shippingTotal,
+    },
     payment: { method: body.payment.method as any },
     couponCode: body.coupon?.code ?? null,
     items,
@@ -203,6 +228,7 @@ export const createOrderService = async (
       shippingTotal,
       grandTotal,
     },
+    invoiceUrl: null,
     idempotencyKey: body.idempotencyKey,
     clientReferenceId: body.clientReferenceId,
     notes: body.notes,
@@ -236,25 +262,133 @@ export const createOrderService = async (
     throw error;
   }
 
+  // generate invoice and send email to customer
+  try {
+    const createdOrder = (await Order.findById(
+      created._id
+    ).lean()) as IOrder | null;
+    if (createdOrder) {
+      const invoiceBuffer = await generateOrdersPDF([createdOrder]);
+      let invoiceUrl: string | undefined;
+
+      try {
+        const uploadResult = await uploadBufferToCloudinary(
+          invoiceBuffer,
+          createdOrder.order_slug
+        );
+        if (!uploadResult) {
+          throw new Error("Error uploading pdf");
+        }
+
+        invoiceUrl = uploadResult?.secure_url;
+        console.log(invoiceUrl);
+
+        if (invoiceUrl) {
+          await Order.findByIdAndUpdate(created._id, { invoiceUrl });
+          createdOrder.invoiceUrl = invoiceUrl;
+        }
+      } catch (uploadError) {
+        console.error("Failed to upload invoice to Cloudinary:", uploadError);
+      }
+
+      const formatCurrency = (amount?: number) => {
+        if (typeof amount !== "number" || Number.isNaN(amount)) return "৳ 0";
+        return `৳ ${Math.round(amount).toLocaleString("en-IN")}`;
+      };
+
+      let recipientEmail = createdOrder.customer?.email?.trim() || "";
+      let recipientName = createdOrder.customer?.fullName?.trim() || "";
+
+      let userEmail: string | undefined;
+      let userName: string | undefined;
+      if ((!recipientEmail || !recipientName) && createdOrder.userId) {
+        const userDoc = await User.findById(createdOrder.userId)
+          .select("email name")
+          .lean();
+        userEmail = userDoc?.email?.trim();
+        userName = userDoc?.name?.trim();
+      }
+
+      if (!recipientEmail && userEmail) {
+        recipientEmail = userEmail;
+      }
+      if (!recipientName && userName) {
+        recipientName = userName;
+      }
+
+      if (recipientEmail) {
+        const totals = createdOrder.totals || ({} as IOrder["totals"]);
+
+        const templateData = {
+          customerName: recipientName || "Customer",
+          orderSlug: createdOrder.order_slug,
+          orderDate: createdOrder.createdAt
+            ? new Date(createdOrder.createdAt).toLocaleString("en-US", {
+                timeZone: "Asia/Dhaka",
+              })
+            : new Date().toLocaleString("en-US", { timeZone: "Asia/Dhaka" }),
+          paymentMethod: createdOrder.payment?.method || "N/A",
+          deliveryMethod: createdOrder.delivery?.method || "N/A",
+          deliveryDivision: createdOrder.delivery?.division || "N/A",
+          deliveryCharge: formatCurrency(createdOrder.delivery?.charge),
+          invoiceUrl: createdOrder.invoiceUrl,
+          totals: {
+            subtotal: formatCurrency(totals.subtotal),
+            itemDiscountTotal: formatCurrency(totals.itemDiscountTotal),
+            couponDiscount: formatCurrency(totals.couponDiscount),
+            shippingTotal: formatCurrency(totals.shippingTotal),
+            grandTotal: formatCurrency(totals.grandTotal),
+          },
+          items: (createdOrder.items || []).map((item) => ({
+            name: item.productName,
+            quantity: item.quantity,
+            unitPriceFinal: formatCurrency(item.unitPriceFinal),
+            lineTotal: formatCurrency(item.lineTotal),
+          })),
+        };
+
+        await sendEmail({
+          to: recipientEmail,
+          subject: `Invoice for order ${createdOrder.order_slug}`,
+          templateName: "order-invoice",
+          templateData,
+          attachments: [
+            {
+              filename: `${createdOrder.order_slug}.pdf`,
+              content: invoiceBuffer,
+              contentType: "application/pdf",
+            },
+          ],
+        });
+      }
+    }
+  } catch (error) {
+    console.error("Failed to generate or send invoice email:", error);
+  }
+
   return created;
 };
 
 export const orderService = {
   createOrderService,
-  async getUserOrders(userId: string, query: { page?: number | string; limit?: number | string; sort?: string }) {
+  async getUserOrders(
+    userId: string,
+    query: { page?: number | string; limit?: number | string; sort?: string }
+  ) {
     const { page, limit, skip, sort } = parsePagination(query);
     const [items, total] = await Promise.all([
-      Order.find({ userId })
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .lean(),
+      Order.find({ userId }).sort(sort).skip(skip).limit(limit).lean(),
       Order.countDocuments({ userId }),
     ]);
     const meta = buildMeta(total, page, limit);
     return { items, meta };
   },
-  async searchOrdersByUser(params: { searchTerm: string; page?: number | string; limit?: number | string; sort?: string }) {
+  async searchOrdersByUser(params: {
+    searchTerm: string;
+    page?: number | string;
+    limit?: number | string;
+    sort?: string;
+  }) {
     const { searchTerm } = params;
     const { page, limit, skip, sort } = parsePagination(params);
 
@@ -322,13 +456,18 @@ export const orderService = {
         sort: log.sort,
         resultsCount: log.resultsCount,
         durationMs: log.durationMs,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any);
     } catch {
       // Swallow logging errors to not affect main flow
     }
   },
-  async getAllOrdersNoPagination(query: { sort?: string; status?: string; startDate?: string; endDate?: string }) {
+  async getAllOrdersNoPagination(query: {
+    sort?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+  }) {
     const { sort } = parsePagination({ sort: query.sort });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: any = {};
@@ -367,7 +506,9 @@ export const orderService = {
       }
     });
 
-    const products = await Product.find({ _id: { $in: Array.from(productIds) } })
+    const products = await Product.find({
+      _id: { $in: Array.from(productIds) },
+    })
       .select("name slug images")
       .lean();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -381,7 +522,10 @@ export const orderService = {
           const qty = Number(item.quantity) || 0;
           const unitOriginal = Number(item.unitPriceOriginal) || 0;
           const unitFinal = Number(item.unitPriceFinal) || 0;
-          const unitDiscountPct = typeof item.unitDiscountPct === "number" ? item.unitDiscountPct : undefined;
+          const unitDiscountPct =
+            typeof item.unitDiscountPct === "number"
+              ? item.unitDiscountPct
+              : undefined;
           const lineSubtotal = Number(item.lineSubtotal) || 0;
           const lineDiscount = Number(item.lineDiscount) || 0;
           const lineTotal = Number(item.lineTotal) || 0;
@@ -393,8 +537,10 @@ export const orderService = {
               "product real price": fmtBDT(unitOriginal),
               "discount x %": fmtPct(unitDiscountPct),
               "after discount product price": fmtBDT(unitFinal),
-              "quantity": qty,
-              "quantity x final unit = line total": `${qty} × ${fmtBDT(unitFinal)} = ${fmtBDT(lineTotal)}`,
+              quantity: qty,
+              "quantity x final unit = line total": `${qty} × ${fmtBDT(
+                unitFinal
+              )} = ${fmtBDT(lineTotal)}`,
               // More readable names for line-level totals
               "regular price": fmtBDT(lineSubtotal),
               "total product discount": `- ${fmtBDT(lineDiscount)}`,
@@ -419,7 +565,7 @@ export const orderService = {
           "after discount price": fmtBDT(afterProductDiscount),
           "coupon discount": `- ${fmtBDT(couponDiscount)}`,
           "after coupon discount": fmtBDT(afterCouponDiscount),
-          "shipping": fmtBDT(shippingTotal),
+          shipping: fmtBDT(shippingTotal),
           "grand total": fmtBDT(grandTotal),
         };
       }
@@ -428,20 +574,20 @@ export const orderService = {
 
     return { items: enrichedOrders };
   },
-  // async getAllOrders(query: { 
-  //   page?: number | string; 
-  //   limit?: number | string; 
-  //   sort?: string; 
+  // async getAllOrders(query: {
+  //   page?: number | string;
+  //   limit?: number | string;
+  //   sort?: string;
   //   status?: string;
   //   startDate?: string;
   //   endDate?: string;
   // }) {
   //   const { page, limit, skip, sort } = parsePagination(query);
   //   const filter: any = {};
-    
+
   //   // Status filter
   //   if (query.status) filter.status = query.status;
-    
+
   //   // Date range filter (important feature)
   //   if (query.startDate || query.endDate) {
   //     filter.createdAt = {};
@@ -456,7 +602,7 @@ export const orderService = {
   //       filter.createdAt.$lte = endDate;
   //     }
   //   }
-    
+
   //   const [orders, total] = await Promise.all([
   //     Order.find(filter)
   //       .populate({
@@ -470,7 +616,7 @@ export const orderService = {
   //       .lean(),
   //     Order.countDocuments(filter),
   //   ]);
-    
+
   //   // Manually populate product details for each order item
   //   const productIds = new Set<string>();
   //   orders.forEach((order: any) => {
@@ -482,15 +628,15 @@ export const orderService = {
   //       });
   //     }
   //   });
-    
+
   //   const products = await Product.find({
   //     _id: { $in: Array.from(productIds) },
   //   })
   //     .select("name slug images")
   //     .lean();
-    
+
   //   const productMap = new Map(products.map((p: any) => [String(p._id), p]));
-    
+
   //   // Enrich orders with product details
   //   const enrichedOrders = orders.map((order: any) => {
   //     if (order.items && Array.isArray(order.items)) {
@@ -504,7 +650,7 @@ export const orderService = {
   //     }
   //     return order;
   //   });
-    
+
   //   const meta = buildMeta(total, page, limit);
   //   return { items: enrichedOrders, meta };
   // },
@@ -526,8 +672,4 @@ export const orderService = {
     }
     return order;
   },
-  
-  
 };
-
-
