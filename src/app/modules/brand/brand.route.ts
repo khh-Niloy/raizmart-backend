@@ -10,3 +10,4 @@ brandRoutes.post("/", multerUpload.single('image'), zodValidation(createBrandZod
 brandRoutes.get("/:brandName", brandController.getBrands);
 brandRoutes.patch("/:id", multerUpload.single('image'), zodValidation(updateBrandZodSchema), brandController.updateBrand);
 brandRoutes.get("/", brandController.getAllBrands);
+brandRoutes.delete("/:id", brandController.deleteBrand);

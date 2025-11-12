@@ -68,9 +68,26 @@ const getAllBrands = async (_req: Request, res: Response) => {
   }
 };
 
+const deleteBrand = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const brand = await brandServices.deleteBrandService(id);
+    res.status(200).json({
+      success: true,
+      message: "Brand deleted successfully",
+      data: getConditionalData(brand),
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 400;
+    res.status(statusCode).json({ success: false, message: errorMessage });
+  }
+};
+
 export const brandController = {
   createBrand,
   getBrands,
   updateBrand,
-  getAllBrands
+  getAllBrands,
+  deleteBrand
 };

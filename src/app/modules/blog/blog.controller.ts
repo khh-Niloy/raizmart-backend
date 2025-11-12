@@ -155,9 +155,29 @@ const updateBlog = async (req: Request, res: Response) => {
   }
 };
 
+const deleteBlog = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const blog = await blogServices.deleteBlogService(id);
+    res.status(200).json({
+      success: true,
+      message: "Blog deleted successfully",
+      data: getConditionalData(blog),
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 400;
+    res.status(statusCode).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
 export const blogController = {
   createBlog,
   getBlogs,
   getBlogById,
   updateBlog,
+  deleteBlog,
 };

@@ -55,10 +55,27 @@ const updateSubcategory = async (req: Request, res: Response) => {
   }
 };
 
+const deleteSubcategory = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const subcategory = await subcategoryServices.deleteSubcategoryService(id);
+    res.status(200).json({
+      success: true,
+      message: "Subcategory deleted successfully",
+      data: getConditionalData(subcategory),
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 400;
+    res.status(statusCode).json({ success: false, message: errorMessage });
+  }
+};
+
 export const subcategoryController = {
   createSubcategory,
   getSubcategories,
   updateSubcategory,
+  deleteSubcategory,
 };
 
 

@@ -52,10 +52,27 @@ const updateCategory = async (req: Request, res: Response) => {
   }
 };
 
+const deleteCategory = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const category = await categoryServices.deleteCategoryService(id);
+    res.status(200).json({
+      success: true,
+      message: "Category deleted successfully",
+      data: getConditionalData(category),
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 400;
+    res.status(statusCode).json({ success: false, message: errorMessage });
+  }
+};
+
 export const categoryController = {
   createCategory,
   getCategories,
   updateCategory,
+  deleteCategory,
 };
 
 

@@ -63,9 +63,18 @@ const updateBlogCategoryService = async (id: string, payload: Partial<IBlogCateg
   return updatedBlogCategory;
 };
 
+const deleteBlogCategoryService = async (id: string) => {
+  const blogCategory = await BlogCategory.findByIdAndDelete(id);
+  if (!blogCategory) {
+    throw new Error("Blog category not found");
+  }
+  return blogCategory;
+};
+
 export const blogCategoryServices = {
   createBlogCategoryService,
   getBlogCategoriesService,
   getBlogCategoryByIdService,
   updateBlogCategoryService,
+  deleteBlogCategoryService,
 };

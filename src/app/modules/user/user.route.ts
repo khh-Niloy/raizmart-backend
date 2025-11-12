@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { zodValidation } from "../../middleware/zodValidate";
-import { userCreateZodSchema, updateUserZodSchema } from "./user.validation";
+import { userCreateZodSchema, updateUserZodSchema, createAdminZodSchema, updateRoleZodSchema } from "./user.validation";
 import { userController } from "./user.controller";
 import { roleBasedProtection } from "../../middleware/roleBasedProtection";
 import { Role } from "./user.interface";
@@ -17,6 +17,26 @@ userRoutes.get(
   "/me",
   roleBasedProtection(Role.ADMIN, Role.USER),
   userController.getUser
+);
+
+userRoutes.get(
+  "/admins",
+  roleBasedProtection(Role.ADMIN),
+  userController.getAllAdmins
+);
+
+userRoutes.post(
+  "/create-admin",
+  roleBasedProtection(Role.ADMIN),
+  zodValidation(createAdminZodSchema),
+  userController.createAdmin
+);
+
+userRoutes.patch(
+  "/update-role",
+  roleBasedProtection(Role.ADMIN),
+  zodValidation(updateRoleZodSchema),
+  userController.updateRole
 );
 
 userRoutes.patch(
