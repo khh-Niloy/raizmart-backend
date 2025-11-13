@@ -23,6 +23,9 @@ couponRoutes.get("/:id", couponController.getCouponById);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 couponRoutes.patch("/:id", zodValidation(updateCouponZodSchema as any), couponController.updateCoupon);
 
+// DELETE /api/v1/coupons/:id - Delete coupon
+couponRoutes.delete("/:id", couponController.deleteCoupon);
+
 export default couponRoutes;
 
 

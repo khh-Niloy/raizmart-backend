@@ -144,12 +144,23 @@ const validateCouponService = async (code: string) => {
   };
 };
 
+const deleteCouponService = async (id: string) => {
+  const deletedCoupon = await Coupon.findByIdAndDelete(id);
+
+  if (!deletedCoupon) {
+    throw new Error("Coupon not found");
+  }
+
+  return deletedCoupon;
+};
+
 export const couponServices = {
   createCouponService,
   getAllCouponsService,
   getCouponByIdService,
   updateCouponService,
   validateCouponService,
+  deleteCouponService,
 };
 
 
