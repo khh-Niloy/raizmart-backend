@@ -114,12 +114,33 @@ const validateCoupon = async (req: Request, res: Response) => {
   }
 };
 
+const deleteCoupon = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const deletedCoupon = await couponServices.deleteCouponService(id);
+
+    res.status(200).json({
+      success: true,
+      message: "Coupon deleted successfully",
+      data: getConditionalData(deletedCoupon),
+    });
+  } catch (error) {
+    const errorMessage = (error as Error).message;
+    const statusCode = errorMessage.includes("not found") ? 404 : 500;
+    res.status(statusCode).json({
+      success: false,
+      message: errorMessage,
+    });
+  }
+};
+
 export const couponController = {
   createCoupon,
   getAllCoupons,
   getCouponById,
   updateCoupon,
   validateCoupon,
+  deleteCoupon,
 };
 
 
