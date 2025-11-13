@@ -71,6 +71,7 @@ export const createOrderService = async (
 
   // Build order items
   const items: OrderItem[] = [];
+  let hasFreeDeliveryProduct = false;
 
   for (const cartItem of body.cart) {
     const rec = skuToRecord.get(cartItem.sku);
@@ -78,6 +79,11 @@ export const createOrderService = async (
       throw new Error(`Invalid SKU: ${cartItem.sku}`);
     }
     const { product, variant } = rec;
+
+    // Check if this product has free delivery
+    if (product.isFreeDelivery === true) {
+      hasFreeDeliveryProduct = true;
+    }
 
     // Stock validation
     const variantStock = toNumber(variant?.stock);
@@ -196,11 +202,11 @@ export const createOrderService = async (
   const discountTotal = round2(itemDiscountTotal + couponDiscount);
 
   // Shipping: compute by division when COURIER (Dhaka=60, otherwise=120). Ignore client charge
-  // If free delivery coupon is applied, shipping is free
+  // If free delivery coupon is applied OR any product has isFreeDelivery=true, shipping is free
   const resolveDivision = (d?: string) => (d || "").trim().toLowerCase();
   const normalizedDivision = resolveDivision(body.delivery?.division);
   let shippingTotal = 0;
-  if (!isFreeDeliveryCoupon && body.delivery.method === "COURIER") {
+  if (!isFreeDeliveryCoupon && !hasFreeDeliveryProduct && body.delivery.method === "COURIER") {
     shippingTotal = normalizedDivision === "dhaka" ? 60 : 120;
   }
 
