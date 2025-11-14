@@ -28,6 +28,8 @@ app.use(
       "http://localhost:3001",
       "http://www.raizmart.com",
       "https://www.raizmart.com",
+      "https://raizmart.com",
+      "https://www.raizmart.com",
     ],
     credentials: true,
   })
