@@ -40,9 +40,33 @@ const deleteOthersImageService = async (id: string) => {
   return othersImage;
 };
 
+const updateOthersImageService = async (id: string, payload: Partial<IOthersImage>) => {
+  const updatePayload: Partial<IOthersImage> = {};
+
+  if (payload.imageUrl !== undefined) {
+    updatePayload.imageUrl = payload.imageUrl;
+  }
+
+  if (payload.redirectUrl !== undefined) {
+    updatePayload.redirectUrl = payload.redirectUrl;
+  }
+
+  if (payload.status !== undefined) {
+    updatePayload.status = payload.status;
+  }
+
+  const othersImage = await OthersImage.findByIdAndUpdate(id, updatePayload, {
+    new: true,
+    runValidators: true,
+  });
+
+  return othersImage;
+};
+
 export const othersImageServices = {
   createOthersImageService,
   createOthersImagesService,
   getAllOthersImagesService,
   deleteOthersImageService,
+  updateOthersImageService,
 };

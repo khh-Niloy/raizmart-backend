@@ -40,11 +40,11 @@ const orderSchema = new Schema<IOrder>(
     currency: { type: String, default: "BDT" },
     customer: {
       fullName: { type: String, required: true },
-      email: { type: String, required: true },
+      email: { type: String },
       phone: { type: String },
       division: { type: String },
       district: { type: String },
-      upazila: { type: String },
+      thana: { type: String },
       address: { type: String },
       postalCode: { type: String },
     },

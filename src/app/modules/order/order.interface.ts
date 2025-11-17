@@ -6,11 +6,11 @@ export type OrderStatus = "REQUESTED" | "OUT_FOR_DELIVERY";
 
 export interface OrderCustomer {
   fullName: string;
-  email: string;
+  email?: string;
   phone?: string;
   division?: string;
   district?: string;
-  upazila?: string;
+  thana?: string;
   address?: string;
   postalCode?: string;
 }
