@@ -70,8 +70,39 @@ const deleteOthersImage = async (req: Request, res: Response) => {
   }
 };
 
+const updateOthersImage = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const file = (req as any).file;
+    const payload = { ...req.body };
+
+    if (file && file.path) {
+      payload.imageUrl = file.path;
+    }
+
+    const updatedOthersImage = await othersImageServices.updateOthersImageService(id, payload);
+
+    if (!updatedOthersImage) {
+      return res.status(404).json({
+        success: false,
+        message: "Others image not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Others image updated successfully",
+      data: getConditionalData(updatedOthersImage),
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: (error as Error).message });
+  }
+};
+
 export const othersImageController = {
   createOthersImages,
   getAllOthersImages,
   deleteOthersImage,
+  updateOthersImage,
 };

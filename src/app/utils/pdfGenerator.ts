@@ -231,9 +231,11 @@ export const generateOrdersPDF = async (
           doc.fontSize(9).font("Helvetica");
           doc.text(`Method: ${order.delivery.method}`, col3X, sectionStartY + 15);
           doc.text(`Division: ${order.delivery.division || "N/A"}`, col3X, sectionStartY + 30);
-          doc.text(`Charge: ${formatCurrency(order.delivery.charge || 0)}`, col3X, sectionStartY + 45);
+          doc.text(`District: ${order.customer?.district || "N/A"}`, col3X, sectionStartY + 45);
+          doc.text(`Thana: ${order.customer?.thana || "N/A"}`, col3X, sectionStartY + 60);
+          doc.text(`Charge: ${formatCurrency(order.delivery.charge || 0)}`, col3X, sectionStartY + 75);
 
-          yPosition = sectionStartY + 80;
+          yPosition = sectionStartY + 95;
 
           // Items Section - add padding top
           yPosition += 25; // Add padding before ITEMS heading
@@ -279,17 +281,23 @@ export const generateOrdersPDF = async (
             }
 
             // Product details (left column) - with fixed width
-            let detailX = 130;
-            const detailWidth = 150; // Fixed width for product details
+            const detailX = 130;
+            const detailWidth = 170; // Slightly wider to reduce wrapping
             let detailY = itemCardY + 10;
+            const detailCommonOptions = { width: detailWidth, lineGap: 2 };
 
-            doc.fontSize(10).font("Helvetica-Bold").text(item.productName || "N/A", detailX, detailY, { width: detailWidth });
-            detailY += 15;
+            const advanceDetailY = (text: string, options = detailCommonOptions) => {
+              const height = doc.heightOfString(text, options);
+              doc.text(text, detailX, detailY, options);
+              detailY += height + 4;
+            };
+
+            doc.fontSize(10).font("Helvetica-Bold");
+            advanceDetailY(item.productName || "N/A");
+
             doc.fontSize(8).font("Helvetica").fillColor("gray");
-            doc.text(`SKU: ${item.sku || "N/A"}`, detailX, detailY, { width: detailWidth });
-            detailY += 14; // Increased spacing
-            doc.text(`Slug: ${item.productSlug || "N/A"}`, detailX, detailY, { width: detailWidth });
-            detailY += 14; // Increased spacing
+            advanceDetailY(`SKU: ${item.sku || "N/A"}`);
+            advanceDetailY(`Slug: ${item.productSlug || "N/A"}`);
 
             // Attributes (Color, Storage, etc.)
             if (item.attributes && item.attributes.length > 0) {
@@ -298,8 +306,7 @@ export const generateOrdersPDF = async (
                 .filter((text: string) => text.trim() !== ":")
                 .join(", ");
               if (attrText) {
-                doc.text(attrText, detailX, detailY, { width: detailWidth });
-                detailY += 14; // Increased spacing
+                advanceDetailY(attrText);
               }
             }
             doc.fillColor("black");

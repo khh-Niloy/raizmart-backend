@@ -8,11 +8,16 @@ const orderItemSchema = z.object({
 export const createOrderZodSchema = z.object({
   customer: z.object({
     fullName: z.string().min(1, "fullName is required"),
-    email: z.string().email("valid email required"),
-    phone: z.string().optional(),
+    email: z
+      .preprocess((val) => {
+        if (typeof val !== "string") return val;
+        const trimmed = val.trim();
+        return trimmed === "" ? undefined : trimmed;
+      }, z.string().email("valid email required").optional().nullable()),
+    phone: z.string().optional().nullable(),
     division: z.string().optional(),
     district: z.string().optional(),
-    upazila: z.string().optional(),
+    thana: z.string().optional(),
     address: z.string().optional(),
     postalCode: z.string().optional(),
   }),
