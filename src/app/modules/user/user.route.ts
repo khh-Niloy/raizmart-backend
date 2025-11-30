@@ -25,6 +25,12 @@ userRoutes.get(
   userController.getAllAdmins
 );
 
+userRoutes.get(
+  "/order-summary",
+  roleBasedProtection(Role.ADMIN),
+  userController.getUsersOrderDetails
+);
+
 userRoutes.post(
   "/create-admin",
   roleBasedProtection(Role.ADMIN),

@@ -136,6 +136,38 @@ const updateRole = async (req: Request, res: Response) => {
   }
 };
 
+const getUsersOrderDetails = async (req: Request, res: Response) => {
+  try {
+    const { top, period, startDate, endDate } = req.query;
+    const topCount = top !== undefined ? Number(top) : undefined;
+    const parsedTop =
+      typeof topCount === "number" && Number.isFinite(topCount) && topCount > 0
+        ? Math.round(topCount)
+        : undefined;
+
+    const details = await userServices.getUsersOrderDetailsService({
+      topCount: parsedTop,
+      period:
+        period === "day" || period === "week" || period === "month"
+          ? period
+          : undefined,
+      startDate: typeof startDate === "string" ? startDate : undefined,
+      endDate: typeof endDate === "string" ? endDate : undefined,
+    });
+    res.status(200).json({
+      success: true,
+      message: "User order details fetched successfully",
+      data: getConditionalData(details),
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: getConditionalData(error),
+    });
+  }
+};
+
 export const userController = {
   createUser,
   getUser,
@@ -143,4 +175,5 @@ export const userController = {
   getAllAdmins,
   createAdmin,
   updateRole,
+  getUsersOrderDetails,
 };

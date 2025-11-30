@@ -2,6 +2,7 @@ import { IauthProvider, IUser, Role } from "./user.interface";
 import { User } from "./user.model";
 import { jwtServices } from "../../utils/jwt";
 import { logger } from "../../utils/logger";
+import { Order } from "../order/order.model";
 
 const createUserService = async (playLoad: Partial<IUser>) => {
   const { email, phone, password, confirmPassword, name } = playLoad;
@@ -205,6 +206,169 @@ const updateRoleService = async (email: string, requester: IUser) => {
   return updatedUser;
 };
 
+interface UserOrderDetailsOptions {
+  topCount?: number;
+  period?: "day" | "week" | "month";
+  startDate?: string;
+  endDate?: string;
+}
+
+const getUsersOrderDetailsService = async (
+  options?: UserOrderDetailsOptions
+) => {
+  const baseMatch: Record<string, unknown> = {
+    userId: { $ne: null },
+  };
+
+  // Custom date range has highest priority if both start and end are valid
+  let hasDateFilter = false;
+  const createdAtFilter: { $gte?: Date; $lte?: Date } = {};
+
+  if (options?.startDate) {
+    const start = new Date(options.startDate);
+    if (!Number.isNaN(start.getTime())) {
+      createdAtFilter.$gte = start;
+      hasDateFilter = true;
+    }
+  }
+  if (options?.endDate) {
+    const end = new Date(options.endDate);
+    if (!Number.isNaN(end.getTime())) {
+      end.setHours(23, 59, 59, 999);
+      createdAtFilter.$lte = end;
+      hasDateFilter = true;
+    }
+  }
+
+  // If no explicit date range, fall back to period presets
+  if (!hasDateFilter && options?.period) {
+    const now = new Date();
+    let from = new Date(now);
+
+    if (options.period === "day") {
+      from.setHours(0, 0, 0, 0);
+    } else if (options.period === "week") {
+      const day = from.getDay();
+      const diff = (day + 6) % 7;
+      from.setDate(from.getDate() - diff);
+      from.setHours(0, 0, 0, 0);
+    } else if (options.period === "month") {
+      from = new Date(from.getFullYear(), from.getMonth(), 1);
+    }
+
+    createdAtFilter.$gte = from;
+    hasDateFilter = true;
+  }
+
+  if (hasDateFilter) {
+    baseMatch.createdAt = createdAtFilter;
+  }
+
+  const [users, orderSummaries, userOrderHistories] = await Promise.all([
+    User.find({ isDeleted: { $ne: true } })
+      .select("name email phone role picture createdAt")
+      .lean(),
+    Order.aggregate([
+      { $match: baseMatch },
+      { $unwind: "$items" },
+      {
+        $group: {
+          _id: { userId: "$userId", productId: "$items.productId" },
+          productId: { $first: "$items.productId" },
+          productName: { $first: "$items.productName" },
+          productSlug: { $first: "$items.productSlug" },
+          sku: { $first: "$items.sku" },
+          images: { $first: "$items.images" },
+          attributes: { $first: "$items.attributes" },
+          totalQuantity: { $sum: "$items.quantity" },
+          totalAmount: { $sum: "$items.lineTotal" },
+        },
+      },
+      {
+        $group: {
+          _id: "$_id.userId",
+          totalSpent: { $sum: "$totalAmount" },
+          products: {
+            $push: {
+              productId: "$productId",
+              productName: "$productName",
+              productSlug: "$productSlug",
+              sku: "$sku",
+              images: "$images",
+              attributes: "$attributes",
+              totalQuantity: "$totalQuantity",
+              totalAmount: "$totalAmount",
+            },
+          },
+        },
+      },
+    ]),
+    Order.aggregate([
+      { $match: baseMatch },
+      {
+        $group: {
+          _id: "$userId",
+          orders: {
+            $push: {
+              orderId: "$_id",
+              orderSlug: "$order_slug",
+              createdAt: "$createdAt",
+              grandTotal: "$totals.grandTotal",
+            },
+          },
+        },
+      },
+    ]),
+  ]);
+
+  const summaryMap = new Map(
+    orderSummaries.map((summary) => [
+      summary._id?.toString(),
+      {
+        totalSpent: summary.totalSpent ?? 0,
+        products: summary.products ?? [],
+      },
+    ])
+  );
+
+  const historyMap = new Map(
+    userOrderHistories.map((history) => [
+      history._id?.toString(),
+      history.orders ?? [],
+    ])
+  );
+
+  let result = users.map((user) => {
+    const summary = summaryMap.get(user._id?.toString());
+    const orderHistory = historyMap.get(user._id?.toString()) ?? [];
+    return {
+      user,
+      totalSpent: summary?.totalSpent ?? 0,
+      orderHistory: orderHistory.map((order: any) => ({
+        orderId: order.orderId,
+        orderSlug: order.orderSlug,
+        createdAt: order.createdAt,
+        grandTotal: Number(order.grandTotal) || 0,
+      })),
+      orderedProducts:
+        summary?.products?.map((product: any) => ({
+          ...product,
+          totalQuantity: Number(product.totalQuantity) || 0,
+          totalAmount: Number(product.totalAmount) || 0,
+        })) ?? [],
+    };
+  });
+
+  if (options?.topCount) {
+    result = result
+      .filter((entry) => entry.totalSpent > 0)
+      .sort((a, b) => b.totalSpent - a.totalSpent)
+      .slice(0, options.topCount);
+  }
+
+  return result;
+};
+
 export const userServices = {
   createUserService,
   getUserService,
@@ -212,4 +376,5 @@ export const userServices = {
   getAllAdminsService,
   createAdminService,
   updateRoleService,
+  getUsersOrderDetailsService,
 };

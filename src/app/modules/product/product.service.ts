@@ -2,7 +2,7 @@
 import { IProduct, IVariant, ICreateVariant } from "./product.interface";
 import { Product } from "./product.model";
 import { generateSlug } from "../../utils/slug";
-import { Types } from "mongoose";
+import { PipelineStage, Types } from "mongoose";
 import { createVariantFromSelections } from "../../utils/createVarients";
 import { processAttributeImages } from "../../utils/attributeImages";
 import { parsePagination, buildMeta } from "../../utils/pagination";
@@ -10,6 +10,8 @@ import { Category } from "../category/category.model";
 import { Subcategory } from "../subcategory/subcategory.model";
 import { SubSubCategory } from "../subSubCategory/subSubCategory.model";
 import { logger } from "../../utils/logger";
+import { Order } from "../order/order.model";
+import { User } from "../user/user.model";
 
 const createProductService = async (
   body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
@@ -83,13 +85,19 @@ const createProductService = async (
     )
     .map((f) => f.path);
 
-  // Collect description image from files with fieldname 'descriptionImage'
-  const descriptionImageFile = (files || []).find(
+  // Collect description images from files with fieldname 'descriptionImage' or 'descriptionImages'
+  const descriptionImageFiles = (files || []).filter(
     (f) =>
       f.fieldname === "descriptionImage" ||
-      f.fieldname === "description_image"
+      f.fieldname === "descriptionImages" ||
+      f.fieldname === "description_image" ||
+      f.fieldname === "description_images" ||
+      f.fieldname?.startsWith?.("descriptionImage") ||
+      f.fieldname?.startsWith?.("descriptionImages")
   );
-  const descriptionImage = descriptionImageFile?.path || undefined;
+  const descriptionImages = descriptionImageFiles.length > 0
+    ? descriptionImageFiles.map((f) => f.path)
+    : undefined;
 
   // Get video link from body (allow empty string to clear video)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -156,7 +164,7 @@ const createProductService = async (
     subSubCategory: subSubCategory,
     categoryAssignments,
     images: galleryImages,
-    descriptionImage: descriptionImage,
+    descriptionImages: descriptionImages,
     video: video,
     // persist simple fields too (optional)
     price: (body as any)?.price !== undefined
@@ -173,6 +181,9 @@ const createProductService = async (
         !Number.isNaN(Number((body as any).price)) && !Number.isNaN(Number((body as any).discount))
           ? Number((Number((body as any).price) * (1 - Number((body as any).discount) / 100)).toFixed(2))
           : undefined),
+    isWarrantyAvailable: (body as any)?.isWarrantyAvailable !== undefined 
+      ? (body as any).isWarrantyAvailable 
+      : undefined,
   };
 
   // Remove manualVariants from payload as it's not part of IProduct
@@ -675,20 +686,28 @@ const updateProductService = async (
     }
   }
 
-  // Handle description image update
-  let descriptionImage = product.descriptionImage;
-  const descriptionImageFile = (files || []).find(
+  // Handle description images update (multiple images)
+  let descriptionImages = product.descriptionImages as string[] | undefined;
+  const newDescriptionImageFiles = (files || []).filter(
     (f) =>
       f.fieldname === "descriptionImage" ||
-      f.fieldname === "description_image"
+      f.fieldname === "descriptionImages" ||
+      f.fieldname === "description_image" ||
+      f.fieldname === "description_images" ||
+      f.fieldname?.startsWith?.("descriptionImage") ||
+      f.fieldname?.startsWith?.("descriptionImages")
   );
-  if (descriptionImageFile) {
-    descriptionImage = descriptionImageFile.path;
-  } else if ((body as any)?.descriptionImage !== undefined) {
-    // Allow clearing description image by sending empty string
-    descriptionImage = (body as any).descriptionImage && (body as any).descriptionImage.trim() !== ""
-      ? (body as any).descriptionImage
-      : undefined;
+  if (newDescriptionImageFiles.length > 0) {
+    descriptionImages = newDescriptionImageFiles.map((f) => f.path);
+  }
+  // If body.descriptionImages provided (already transformed by Zod), honor it. Allows clearing when []
+  if ((body as any)?.descriptionImages !== undefined) {
+    const bodyDescriptionImages = (body as any).descriptionImages as string[] | undefined;
+    if (Array.isArray(bodyDescriptionImages)) {
+      descriptionImages = bodyDescriptionImages;
+    } else if (bodyDescriptionImages === undefined) {
+      // ignore invalid shape silently (already validated), keep current
+    }
   }
 
   // Handle video link update (allow empty string to clear video)
@@ -750,8 +769,8 @@ const updateProductService = async (
 
   // Image and media fields
   if (newGalleryFiles.length > 0 || (body as any)?.images !== undefined) updateData.images = galleryImages;
-  if (descriptionImageFile || (body as any)?.descriptionImage !== undefined) {
-    updateData.descriptionImage = descriptionImage;
+  if (newDescriptionImageFiles.length > 0 || (body as any)?.descriptionImages !== undefined) {
+    updateData.descriptionImages = descriptionImages;
   }
   if ((body as any)?.video !== undefined) updateData.video = video;
 
@@ -760,6 +779,7 @@ const updateProductService = async (
   if ((body as any)?.stock !== undefined) updateData.stock = stock;
   // Flags
   if ((body as any)?.isFreeDelivery !== undefined) updateData.isFreeDelivery = (body as any).isFreeDelivery as boolean;
+  if ((body as any)?.isWarrantyAvailable !== undefined) updateData.isWarrantyAvailable = (body as any).isWarrantyAvailable as boolean;
 
   // Simple discount fields
   if ((body as any)?.discount !== undefined && !Number.isNaN(Number((body as any).discount))) {
@@ -972,6 +992,181 @@ const getAllProductsStockService = async () => {
   return stockData;
 };
 
+interface ProductOrderSummaryOptions {
+  productId?: string;
+  limit?: number;
+  period?: "day" | "week" | "month";
+  startDate?: string;
+  endDate?: string;
+}
+
+const getProductOrderSummaryService = async (
+  options?: ProductOrderSummaryOptions
+) => {
+  const baseMatch: Record<string, unknown> = {
+    "items.productId": { $ne: null },
+  };
+
+  if (options?.productId) {
+    baseMatch["items.productId"] = new Types.ObjectId(options.productId);
+  }
+
+  // Date filtering
+  let hasDateFilter = false;
+  const createdAtFilter: { $gte?: Date; $lte?: Date } = {};
+
+  if (options?.startDate) {
+    const start = new Date(options.startDate);
+    if (!Number.isNaN(start.getTime())) {
+      createdAtFilter.$gte = start;
+      hasDateFilter = true;
+    }
+  }
+  if (options?.endDate) {
+    const end = new Date(options.endDate);
+    if (!Number.isNaN(end.getTime())) {
+      end.setHours(23, 59, 59, 999);
+      createdAtFilter.$lte = end;
+      hasDateFilter = true;
+    }
+  }
+
+  if (!hasDateFilter && options?.period) {
+    const now = new Date();
+    let from = new Date(now);
+
+    if (options.period === "day") {
+      from.setHours(0, 0, 0, 0);
+    } else if (options.period === "week") {
+      const day = from.getDay(); // 0 (Sun) - 6 (Sat)
+      const diff = (day + 6) % 7; // make Monday start (0)
+      from.setDate(from.getDate() - diff);
+      from.setHours(0, 0, 0, 0);
+    } else if (options.period === "month") {
+      from = new Date(from.getFullYear(), from.getMonth(), 1);
+    }
+
+    createdAtFilter.$gte = from;
+    hasDateFilter = true;
+  }
+
+  if (hasDateFilter) {
+    baseMatch.createdAt = createdAtFilter;
+  }
+
+  const pipeline: PipelineStage[] = [
+    { $match: baseMatch },
+    { $unwind: "$items" },
+    {
+      $project: {
+        orderId: "$_id",
+        userId: "$userId",
+        productId: "$items.productId",
+        productName: "$items.productName",
+        productSlug: "$items.productSlug",
+        sku: "$items.sku",
+        attributes: "$items.attributes",
+        images: "$items.images",
+        quantity: "$items.quantity",
+        customerName: {
+          $ifNull: ["$customer.fullName", "$customer.name"],
+        },
+        customerEmail: "$customer.email",
+        customerPhone: "$customer.phone",
+      },
+    },
+    {
+      $lookup: {
+        from: User.collection.name,
+        localField: "userId",
+        foreignField: "_id",
+        as: "userDoc",
+      },
+    },
+    {
+      $addFields: {
+        userDoc: { $first: "$userDoc" },
+        customerName: {
+          $ifNull: ["$customerName", "$userDoc.name"],
+        },
+        customerEmail: {
+          $ifNull: ["$customerEmail", "$userDoc.email"],
+        },
+        customerPhone: {
+          $ifNull: ["$customerPhone", "$userDoc.phone"],
+        },
+      },
+    },
+    {
+      $group: {
+        _id: { productId: "$productId", sku: "$sku" },
+        productId: { $first: "$productId" },
+        productName: { $first: "$productName" },
+        productSlug: { $first: "$productSlug" },
+        images: { $first: "$images" },
+        attributes: { $first: "$attributes" },
+        sku: { $first: "$sku" },
+        totalQuantity: { $sum: "$quantity" },
+        orderIds: { $addToSet: "$orderId" },
+        customers: {
+          $addToSet: {
+            name: "$customerName",
+            email: "$customerEmail",
+            phone: "$customerPhone",
+          },
+        },
+      },
+    },
+    {
+      $addFields: {
+        totalOrders: { $size: "$orderIds" },
+      },
+    },
+    {
+      $group: {
+        _id: "$productId",
+        productName: { $first: "$productName" },
+        productSlug: { $first: "$productSlug" },
+        images: { $first: "$images" },
+        variants: {
+          $push: {
+            sku: "$sku",
+            attributes: "$attributes",
+            totalQuantity: "$totalQuantity",
+            totalOrders: "$totalOrders",
+            customers: "$customers",
+          },
+        },
+        totalQuantity: { $sum: "$totalQuantity" },
+        totalOrders: { $sum: "$totalOrders" },
+      },
+    },
+    {
+      $addFields: {
+        customers: {
+          $reduce: {
+            input: "$variants",
+            initialValue: [],
+            in: { $setUnion: ["$$value", "$$this.customers"] },
+          },
+        },
+      },
+    },
+    {
+      $sort: {
+        totalQuantity: -1,
+      },
+    },
+  ];
+
+  if (options?.limit && options.limit > 0) {
+    pipeline.push({ $limit: options.limit });
+  }
+
+  const summary = await Order.aggregate(pipeline);
+  return summary;
+};
+
 const deleteProductService = async (id: string) => {
   const product = await Product.findByIdAndDelete(id);
   if (!product) {
@@ -1010,5 +1205,6 @@ export const productServices = {
   toggleFreeDeliveryService,
   toggleTrendingService,
   getAllProductsStockService,
+  getProductOrderSummaryService,
   deleteProductService,
 };

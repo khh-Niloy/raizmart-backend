@@ -3,6 +3,8 @@ import { productController } from "./product.controller";
 import { multerUpload } from "../../config/multer.config";
 import { zodValidation } from "../../middleware/zodValidate";
 import { createProductZodSchema, updateProductZodSchema } from "./product.validation";
+import { roleBasedProtection } from "../../middleware/roleBasedProtection";
+import { Role } from "../user/user.interface";
 
 export const productRoutes = Router();
 
@@ -37,6 +39,13 @@ productRoutes.get("/trend", productController.getTrendingProducts);
 
 // GET /api/v1/products/stock - Get stock for all products
 productRoutes.get("/stock", productController.getAllProductsStock);
+
+// GET /api/v1/products/order-summary - Get order stats per product & variant
+productRoutes.get(
+  "/order-summary",
+  roleBasedProtection(Role.ADMIN),
+  productController.getProductOrderSummary
+);
 
 // GET /api/v1/products/:id - Get single product by ID
 productRoutes.get("/:id", productController.getProductById);
