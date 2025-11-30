@@ -128,8 +128,8 @@ const productSchema = new Schema<IProduct>(
     isFeatured: { type: Boolean, default: false },
     // Product-level gallery images
     images: [{ type: String }],
-    // Description image for product description section
-    descriptionImage: { type: String },
+    // Description images for product description section (multiple images)
+    descriptionImages: [{ type: String }],
     // Video link for product video
     video: { type: String },
     // Optional simple pricing without variants/attributes (allow string like "TBA")
@@ -140,6 +140,7 @@ const productSchema = new Schema<IProduct>(
     discountedPrice: { type: Number, min: 0 },
     isFreeDelivery: { type: Boolean, default: false },
     isTrending: { type: Boolean, default: false },
+    isWarrantyAvailable: { type: Boolean, default: false },
   },
   {
     timestamps: true,

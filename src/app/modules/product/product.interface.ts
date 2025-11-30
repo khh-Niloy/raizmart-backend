@@ -93,8 +93,8 @@ export interface IProduct {
   isFeatured?: boolean; // Featured product flag
   // Product-level gallery images (separate from attribute-bound images)
   images?: string[];
-  // Description image for product description section
-  descriptionImage?: string;
+  // Description images for product description section (multiple images)
+  descriptionImages?: string[];
   // Video link for product video
   video?: string;
   // Optional simple pricing without variants/attributes
@@ -107,4 +107,5 @@ export interface IProduct {
   updatedAt: Date;
   isFreeDelivery?: boolean;
   isTrending?: boolean;
+  isWarrantyAvailable?: boolean;
 }

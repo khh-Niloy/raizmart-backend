@@ -188,6 +188,15 @@ export const createProductZodSchema = z.object({
   video: z
     .union([z.string().url("Video must be a valid URL"), z.literal("")])
     .optional(), // Allow empty string to clear video
+  isWarrantyAvailable: z
+    .union([z.string(), z.boolean()])
+    .transform((val) => {
+      if (typeof val === "string") {
+        return val === "true" || val === "1";
+      }
+      return val;
+    })
+    .optional(),
 });
 
 // Update Product Schema - All fields optional for partial updates
@@ -294,8 +303,20 @@ export const updateProductZodSchema = z.object({
   video: z
     .union([z.string().url("Video must be a valid URL"), z.literal("")])
     .optional(), // Allow empty string to clear video
-  // Description image path (can be set directly or via file upload)
-  descriptionImage: z.string().optional(),
+  // Description images (can be set directly or via file upload) - multiple images
+  descriptionImages: z
+    .union([z.string(), z.array(z.string())])
+    .transform((val) => {
+      try {
+        if (Array.isArray(val)) return val;
+        const parsed = JSON.parse(val);
+        if (!Array.isArray(parsed)) return undefined;
+        return parsed.map((v) => String(v));
+      } catch {
+        return undefined;
+      }
+    })
+    .optional(),
   // Allow updating product-level gallery images via body (JSON string of string[])
   images: z
     .union([z.string(), z.array(z.string())])
@@ -334,6 +355,15 @@ export const updateProductZodSchema = z.object({
     .transform((val) => (typeof val === "string" ? Number(val) : val))
     .refine((v) => v === undefined || (!Number.isNaN(v) && v >= 0), {
       message: "discountedPrice must be a valid non-negative number",
+    })
+    .optional(),
+  isWarrantyAvailable: z
+    .union([z.string(), z.boolean()])
+    .transform((val) => {
+      if (typeof val === "string") {
+        return val === "true" || val === "1";
+      }
+      return val;
     })
     .optional(),
 });

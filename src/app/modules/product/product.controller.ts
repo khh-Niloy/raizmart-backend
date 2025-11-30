@@ -266,6 +266,39 @@ const getAllProductsStock = async (_req: Request, res: Response) => {
   }
 };
 
+const getProductOrderSummary = async (req: Request, res: Response) => {
+  try {
+    const { productId, limit, period, startDate, endDate } = req.query;
+    const parsedLimit =
+      typeof limit === "string" && !Number.isNaN(Number(limit)) && Number(limit) > 0
+        ? Number(limit)
+        : undefined;
+
+    const summary = await productServices.getProductOrderSummaryService({
+      productId: typeof productId === "string" ? productId : undefined,
+      limit: parsedLimit,
+      period:
+        period === "day" || period === "week" || period === "month"
+          ? period
+          : undefined,
+      startDate: typeof startDate === "string" ? startDate : undefined,
+      endDate: typeof endDate === "string" ? endDate : undefined,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Product order summary fetched successfully",
+      data: getConditionalData(summary),
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: getConditionalData(error),
+    });
+  }
+};
+
 export const productController = {
   createProduct,
   getProducts,
@@ -281,5 +314,6 @@ export const productController = {
   toggleFreeDelivery,
   toggleTrending,
   getAllProductsStock,
+  getProductOrderSummary,
   deleteProduct,
 };
