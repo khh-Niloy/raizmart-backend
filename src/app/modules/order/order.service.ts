@@ -7,6 +7,7 @@ import { Coupon } from "../coupon/coupon.model";
 import { User } from "../user/user.model";
 import { parsePagination, buildMeta } from "../../utils/pagination";
 import { OrderSearchLog } from "./orderSearchLog.model";
+import { pathaoService } from "../pathao/pathao.service";
 
 interface CreateOrderInput {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -541,10 +542,28 @@ export const orderService = {
       throw err;
     }
 
-    // Update the order status
+    // If sending to Pathao, always create the order in Pathao
+    let pathaoPayload: any = undefined;
+    if (newStatus === "sent_with_pathao") {
+      const pathaoResult = await pathaoService.createOrder(currentOrder as unknown as IOrder);
+      pathaoPayload = {
+        pathao: {
+          consignmentId: pathaoResult.consignmentId,
+          merchantOrderId: pathaoResult.merchantOrderId,
+          orderStatus: pathaoResult.orderStatus,
+          deliveryFee: pathaoResult.deliveryFee,
+          payload: pathaoResult.payload,
+          response: pathaoResult.response,
+          pushedAt: new Date(),
+        },
+      };
+    }
+
+    // Update the order status (and Pathao metadata if applicable)
+    const updatePayload = { status: newStatus, ...(pathaoPayload || {}) };
     const order = await Order.findByIdAndUpdate(
       orderId,
-      { status: newStatus },
+      updatePayload,
       { new: true, runValidators: true }
     ).lean();
 

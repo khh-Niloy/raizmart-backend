@@ -69,6 +69,15 @@ const orderSchema = new Schema<IOrder>(
     idempotencyKey: { type: String },
     clientReferenceId: { type: String },
     notes: { type: String },
+    pathao: {
+      consignmentId: { type: String },
+      merchantOrderId: { type: String },
+      orderStatus: { type: String },
+      deliveryFee: { type: Number },
+      payload: { type: Schema.Types.Mixed },
+      response: { type: Schema.Types.Mixed },
+      pushedAt: { type: Date },
+    },
   },
   { timestamps: true, versionKey: false }
 );

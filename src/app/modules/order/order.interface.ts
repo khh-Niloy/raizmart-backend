@@ -76,6 +76,15 @@ export interface IOrder {
   idempotencyKey?: string;
   clientReferenceId?: string;
   notes?: string;
+  pathao?: {
+    consignmentId?: string;
+    merchantOrderId?: string;
+    orderStatus?: string;
+    deliveryFee?: number;
+    payload?: unknown;
+    response?: unknown;
+    pushedAt?: Date;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
