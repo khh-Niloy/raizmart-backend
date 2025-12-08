@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { createOrderZodSchema } from "./order.validation";
+import { createOrderZodSchema, updateOrderStatusZodSchema } from "./order.validation";
 import { orderService } from "./order.service";
 import { logger } from "../../utils/logger";
 import { getConditionalData } from "../../utils/responseHelper";
@@ -42,6 +42,7 @@ const getMyOrders = async (req: Request, res: Response) => {
       page: req.query.page as string | undefined,
       limit: req.query.limit as string | undefined,
       sort: req.query.sort as string | undefined,
+      status: req.query.status as string | undefined,
     });
     const responseData = {
       ...data,
@@ -142,6 +143,7 @@ const searchOrdersByUser = async (req: Request, res: Response) => {
       page: pageStr,
       limit: limitStr,
       sort,
+      status: req.query.status as string | undefined,
     });
 
     const durationMs = Date.now() - startedAt;
@@ -176,6 +178,24 @@ const searchOrdersByUser = async (req: Request, res: Response) => {
   }
 };
 
+const updateOrderStatus = async (req: Request, res: Response) => {
+  try {
+    const parsed = await updateOrderStatusZodSchema.parseAsync(req.body);
+    const orderId = req.params.id;
+    const order = await orderService.updateOrderStatus(orderId, parsed.status);
+    res.status(200).json({
+      success: true,
+      message: "Order status updated",
+      data: getConditionalData(order),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    const status = error.status || 400;
+    const message = error?.issues?.[0]?.message || error?.message || "Failed to update order status";
+    res.status(status).json({ success: false, message });
+  }
+};
+
 export const orderController = {
   createOrder,
   getMyOrders,
@@ -184,6 +204,7 @@ export const orderController = {
   getOrderById,
   getOrderBySlug,
   searchOrdersByUser,
+  updateOrderStatus,
 };
 
 

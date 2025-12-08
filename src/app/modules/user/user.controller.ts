@@ -4,6 +4,7 @@ import { userServices } from "./user.service";
 import { cookiesService } from "../../utils/cookiesService";
 import { logger } from "../../utils/logger";
 import { getConditionalData } from "../../utils/responseHelper";
+import { orderService } from "../order/order.service";
 
 const createUser = async (req: Request, res: Response) => {
   try {
@@ -45,7 +46,36 @@ const getUser = async (req: Request, res: Response) => {
   }
 };
 
+const getUsersOrderSummary = async (req: Request, res: Response) => {
+  try {
+    const top = req.query.top ? Number(req.query.top) : undefined;
+    const period = req.query.period as "day" | "week" | "month" | undefined;
+    const startDate = req.query.startDate as string | undefined;
+    const endDate = req.query.endDate as string | undefined;
+
+    const data = await orderService.getUsersOrderSummary({
+      ...(top && top > 0 ? { top } : {}),
+      ...(period ? { period } : {}),
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "User order summary fetched",
+      data,
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to fetch user order summary",
+    });
+  }
+};
+
 export const userController = {
   createUser,
   getUser,
+  getUsersOrderSummary,
 };

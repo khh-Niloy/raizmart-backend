@@ -178,7 +178,7 @@ export const createOrderService = async (
   const orderDoc: Partial<IOrder> = {
     order_slug: generateOrderSlug(),
     userId: userId ? new Types.ObjectId(userId) : undefined,
-    status: "REQUESTED",
+    status: "pending",
     currency: "BDT",
     customer: body.customer,
     delivery: { method: body.delivery.method, division: normalizedDivision, charge: shippingTotal },
@@ -204,20 +204,23 @@ export const createOrderService = async (
 
 export const orderService = {
   createOrderService,
-  async getUserOrders(userId: string, query: { page?: number | string; limit?: number | string; sort?: string }) {
+  async getUserOrders(userId: string, query: { page?: number | string; limit?: number | string; sort?: string; status?: string }) {
     const { page, limit, skip, sort } = parsePagination(query);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const filter: any = { userId };
+    if (query.status) filter.status = query.status;
     const [items, total] = await Promise.all([
-      Order.find({ userId })
+      Order.find(filter)
         .sort(sort)
         .skip(skip)
         .limit(limit)
         .lean(),
-      Order.countDocuments({ userId }),
+      Order.countDocuments(filter),
     ]);
     const meta = buildMeta(total, page, limit);
     return { items, meta };
   },
-  async searchOrdersByUser(params: { searchTerm: string; page?: number | string; limit?: number | string; sort?: string }) {
+  async searchOrdersByUser(params: { searchTerm: string; page?: number | string; limit?: number | string; sort?: string; status?: string }) {
     const { searchTerm } = params;
     const { page, limit, skip, sort } = parsePagination(params);
 
@@ -247,6 +250,7 @@ export const orderService = {
         { "customer.phone": { $regex: regex } },
       ],
     };
+    if (params.status) filter.status = params.status;
 
     const [items, total] = await Promise.all([
       Order.find(filter)
@@ -489,8 +493,193 @@ export const orderService = {
     }
     return order;
   },
-  
-  
+  async updateOrderStatus(orderId: string, status: string) {
+    const validStatuses = ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "delivered", "returned"];
+    if (!validStatuses.includes(status)) {
+      const err: any = new Error(`Invalid status. Must be one of: ${validStatuses.join(", ")}`);
+      err.status = 400;
+      throw err;
+    }
+
+    // Get current order to check current status
+    const currentOrder = await Order.findById(orderId).lean();
+    if (!currentOrder) {
+      const err: any = new Error("Order not found");
+      err.status = 404;
+      throw err;
+    }
+
+    const currentStatus = currentOrder.status?.toLowerCase();
+    const newStatus = status.toLowerCase();
+
+    // Define allowed status transitions
+    const allowedTransitions: Record<string, string[]> = {
+      pending: ["approved", "hold", "cancel"],
+      approved: ["sent_with_pathao", "hold", "cancel"],
+      hold: ["approved", "cancel"],
+      dispatch: ["delivered", "returned"],
+      sent_with_pathao: ["delivered", "returned"],
+      delivered: [], // Final state - no transitions allowed (cannot go to returned)
+      cancel: [], // Final state - no transitions allowed
+      returned: [], // Final state - no transitions allowed
+    };
+
+    // Check if transition is allowed
+    if (currentStatus === newStatus) {
+      const err: any = new Error(`Order is already in ${newStatus} status`);
+      err.status = 400;
+      throw err;
+    }
+
+    const allowedNextStatuses = allowedTransitions[currentStatus] || [];
+    if (!allowedNextStatuses.includes(newStatus)) {
+      const err: any = new Error(
+        `Cannot change status from "${currentStatus}" to "${newStatus}". ` +
+        `Allowed transitions from "${currentStatus}": ${allowedNextStatuses.join(", ") || "none (final state)"}`
+      );
+      err.status = 400;
+      throw err;
+    }
+
+    // Update the order status
+    const order = await Order.findByIdAndUpdate(
+      orderId,
+      { status: newStatus },
+      { new: true, runValidators: true }
+    ).lean();
+
+    return order;
+  },
+  async getUsersOrderSummary(params?: {
+    top?: number;
+    period?: "day" | "week" | "month";
+    startDate?: string;
+    endDate?: string;
+  }) {
+    // Build date filter
+    const now = new Date();
+    let dateFilter: any = {};
+    
+    if (params?.startDate || params?.endDate) {
+      dateFilter.createdAt = {};
+      if (params.startDate) {
+        const startDate = new Date(params.startDate);
+        startDate.setHours(0, 0, 0, 0);
+        dateFilter.createdAt.$gte = startDate;
+      }
+      if (params.endDate) {
+        const endDate = new Date(params.endDate);
+        endDate.setHours(23, 59, 59, 999);
+        dateFilter.createdAt.$lte = endDate;
+      }
+    } else if (params?.period) {
+      dateFilter.createdAt = {};
+      if (params.period === "day") {
+        const startOfDay = new Date(now);
+        startOfDay.setHours(0, 0, 0, 0);
+        dateFilter.createdAt.$gte = startOfDay;
+      } else if (params.period === "week") {
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - now.getDay());
+        startOfWeek.setHours(0, 0, 0, 0);
+        dateFilter.createdAt.$gte = startOfWeek;
+      } else if (params.period === "month") {
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        startOfMonth.setHours(0, 0, 0, 0);
+        dateFilter.createdAt.$gte = startOfMonth;
+      }
+    }
+
+    // Filter: ONLY DELIVERED ORDERS
+    const filter: any = {
+      status: "delivered",
+      ...dateFilter,
+      userId: { $exists: true, $ne: null }, // Only orders with userId
+    };
+
+    // Fetch all delivered orders matching the filter
+    const orders = await Order.find(filter)
+      .populate({
+        path: "userId",
+        select: "name email phone picture role createdAt",
+        model: "User",
+      })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Group by userId
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const userMap = new Map<string, any>();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    orders.forEach((order: any) => {
+      const userId = order.userId ? String(order.userId._id || order.userId) : null;
+      if (!userId) return;
+
+      if (!userMap.has(userId)) {
+        userMap.set(userId, {
+          user: order.userId,
+          totalSpent: 0,
+          orderedProducts: new Map<string, any>(),
+          orderHistory: [],
+        });
+      }
+
+      const userData = userMap.get(userId);
+      const grandTotal = Number(order.totals?.grandTotal || 0);
+      userData.totalSpent += grandTotal;
+
+      // Add to order history
+      userData.orderHistory.push({
+        orderId: String(order._id),
+        orderSlug: order.order_slug,
+        createdAt: order.createdAt,
+        grandTotal,
+      });
+
+      // Aggregate products (deduplicated by productId + sku)
+      if (order.items && Array.isArray(order.items)) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        order.items.forEach((item: any) => {
+          const productKey = `${String(item.productId)}-${item.sku || ""}`;
+          if (!userData.orderedProducts.has(productKey)) {
+            userData.orderedProducts.set(productKey, {
+              productId: String(item.productId),
+              productName: item.productName,
+              productSlug: item.productSlug,
+              sku: item.sku,
+              images: item.images || [],
+              attributes: item.attributes || [],
+              totalQuantity: 0,
+              totalAmount: 0,
+            });
+          }
+          const product = userData.orderedProducts.get(productKey);
+          product.totalQuantity += Number(item.quantity || 0);
+          product.totalAmount += Number(item.lineTotal || 0);
+        });
+      }
+    });
+
+    // Convert to array format
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result: any[] = Array.from(userMap.values()).map((userData) => ({
+      user: userData.user,
+      totalSpent: userData.totalSpent,
+      orderedProducts: Array.from(userData.orderedProducts.values()),
+      orderHistory: userData.orderHistory,
+    }));
+
+    // Sort by totalSpent descending
+    result.sort((a, b) => b.totalSpent - a.totalSpent);
+
+    // Apply top N limit if specified
+    if (params?.top && params.top > 0) {
+      return result.slice(0, params.top);
+    }
+
+    return result;
+  },
 };
 
 

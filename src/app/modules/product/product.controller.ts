@@ -201,6 +201,34 @@ const getAllProductsStock = async (_req: Request, res: Response) => {
   }
 };
 
+const getProductOrderSummary = async (req: Request, res: Response) => {
+  try {
+    const limitStr = req.query.limit as string | undefined;
+    const limit = limitStr ? Number(limitStr) : undefined;
+
+    const data = await productServices.getProductOrderSummaryService({
+      productId: req.query.productId as string | undefined,
+      limit: limit && !Number.isNaN(limit) && limit > 0 ? limit : undefined,
+      period: req.query.period as "day" | "week" | "month" | undefined,
+      startDate: req.query.startDate as string | undefined,
+      endDate: req.query.endDate as string | undefined,
+      status: req.query.status as string | undefined,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Product order summary fetched successfully",
+      data: getConditionalData(data),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to fetch product order summary",
+    });
+  }
+};
+
 export const productController = {
   createProduct,
   getProducts,
@@ -213,4 +241,5 @@ export const productController = {
   toggleFeatured,
   toggleFreeDelivery,
   getAllProductsStock,
+  getProductOrderSummary,
 };

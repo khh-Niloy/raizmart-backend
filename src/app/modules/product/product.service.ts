@@ -10,6 +10,7 @@ import { Category } from "../category/category.model";
 import { Subcategory } from "../subcategory/subcategory.model";
 import { SubSubCategory } from "../subSubCategory/subSubCategory.model";
 import { logger } from "../../utils/logger";
+import { Order } from "../order/order.model";
 
 const createProductService = async (
   body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
@@ -934,6 +935,212 @@ const getAllProductsStockService = async () => {
   return stockData;
 };
 
+interface ProductOrderSummaryCustomer {
+  name?: string;
+  email?: string;
+  phone?: string;
+}
+
+interface ProductVariantOrderSummary {
+  sku?: string;
+  attributes?: Array<{
+    attributeName?: string;
+    attributeLabel?: string;
+  }>;
+  totalQuantity: number;
+  totalOrders: number;
+  customers: ProductOrderSummaryCustomer[];
+}
+
+interface ProductOrderSummary {
+  _id?: string;
+  productName?: string;
+  productSlug?: string;
+  images?: string[];
+  totalQuantity: number;
+  totalOrders: number;
+  variants: ProductVariantOrderSummary[];
+  customers: ProductOrderSummaryCustomer[];
+}
+
+const getProductOrderSummaryService = async (params?: {
+  productId?: string;
+  limit?: number;
+  period?: "day" | "week" | "month";
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+}): Promise<ProductOrderSummary[]> => {
+  const { productId, limit, period, startDate, endDate, status } = params || {};
+
+  // Build date/status filter
+  const now = new Date();
+  const filter: any = {};
+
+  if (status && status.trim() !== "") {
+    filter.status = status.trim().toLowerCase();
+  }
+
+  if (startDate || endDate) {
+    filter.createdAt = {};
+    if (startDate) {
+      const s = new Date(startDate);
+      s.setHours(0, 0, 0, 0);
+      filter.createdAt.$gte = s;
+    }
+    if (endDate) {
+      const e = new Date(endDate);
+      e.setHours(23, 59, 59, 999);
+      filter.createdAt.$lte = e;
+    }
+  } else if (period) {
+    const start = new Date(now);
+    if (period === "day") {
+      start.setHours(0, 0, 0, 0);
+    } else if (period === "week") {
+      const day = start.getDay();
+      start.setDate(start.getDate() - day);
+      start.setHours(0, 0, 0, 0);
+    } else if (period === "month") {
+      start.setFullYear(start.getFullYear(), start.getMonth(), 1);
+      start.setHours(0, 0, 0, 0);
+    }
+    filter.createdAt = { $gte: start };
+  }
+
+  if (productId) {
+    try {
+      filter["items.productId"] = new Types.ObjectId(productId);
+    } catch {
+      // If invalid ObjectId, simply don't match anything
+      return [];
+    }
+  }
+
+  // Fetch delivered orders with relevant fields only
+  const orders = await Order.find(filter)
+    .select("items customer createdAt order_slug totals")
+    .lean();
+
+  // Aggregate per product
+  const productMap = new Map<
+    string,
+    {
+      productId: string;
+      productName?: string;
+      productSlug?: string;
+      images: string[];
+      totalQuantity: number;
+      totalOrders: number;
+      variants: Map<
+        string,
+        {
+          sku?: string;
+          attributes?: Array<{ attributeName?: string; attributeLabel?: string }>;
+          totalQuantity: number;
+          totalOrders: number;
+          customers: Map<string, ProductOrderSummaryCustomer>;
+        }
+      >;
+      customers: Map<string, ProductOrderSummaryCustomer>;
+    }
+  >();
+
+  const makeCustomerKey = (customer: any): string => {
+    return [
+      (customer?.fullName || customer?.name || "").toString().toLowerCase(),
+      (customer?.email || "").toString().toLowerCase(),
+      (customer?.phone || "").toString(),
+    ].join("|");
+  };
+
+  orders.forEach((order: any) => {
+    const customerRaw = order.customer || {};
+    const customer: ProductOrderSummaryCustomer = {
+      name: customerRaw.fullName || customerRaw.name,
+      email: customerRaw.email,
+      phone: customerRaw.phone,
+    };
+    const customerKey = makeCustomerKey(customerRaw);
+
+    if (!Array.isArray(order.items)) return;
+
+    order.items.forEach((item: any) => {
+      if (!item?.productId) return;
+
+      const pid = String(item.productId);
+      const qty = Number(item.quantity) || 0;
+
+      if (!productMap.has(pid)) {
+        productMap.set(pid, {
+          productId: pid,
+          productName: item.productName,
+          productSlug: item.productSlug,
+          images: Array.isArray(item.images) ? item.images : [],
+          totalQuantity: 0,
+          totalOrders: 0,
+          variants: new Map(),
+          customers: new Map(),
+        });
+      }
+
+      const product = productMap.get(pid)!;
+      product.totalQuantity += qty;
+      product.totalOrders += 1;
+
+      if (customerKey) {
+        product.customers.set(customerKey, customer);
+      }
+
+      const skuKey = item.sku || "NO_SKU";
+      if (!product.variants.has(skuKey)) {
+        product.variants.set(skuKey, {
+          sku: item.sku,
+          attributes: Array.isArray(item.attributes) ? item.attributes : [],
+          totalQuantity: 0,
+          totalOrders: 0,
+          customers: new Map<string, ProductOrderSummaryCustomer>(),
+        });
+      }
+
+      const variant = product.variants.get(skuKey)!;
+      variant.totalQuantity += qty;
+      variant.totalOrders += 1;
+      if (customerKey) {
+        variant.customers.set(customerKey, customer);
+      }
+    });
+  });
+
+  const summaries: ProductOrderSummary[] = Array.from(productMap.values()).map(
+    (p) => ({
+      _id: p.productId,
+      productName: p.productName,
+      productSlug: p.productSlug,
+      images: p.images,
+      totalQuantity: p.totalQuantity,
+      totalOrders: p.totalOrders,
+      variants: Array.from(p.variants.values()).map((v) => ({
+        sku: v.sku,
+        attributes: v.attributes,
+        totalQuantity: v.totalQuantity,
+        totalOrders: v.totalOrders,
+        customers: Array.from(v.customers.values()),
+      })),
+      customers: Array.from(p.customers.values()),
+    })
+  );
+
+  // Sort by totalQuantity desc (most ordered products first)
+  summaries.sort((a, b) => b.totalQuantity - a.totalQuantity);
+
+  if (limit && limit > 0) {
+    return summaries.slice(0, limit);
+  }
+
+  return summaries;
+};
+
 export const productServices = {
   createProductService,
   getProductsService,
@@ -946,4 +1153,6 @@ export const productServices = {
   toggleFeaturedService,
   toggleFreeDeliveryService,
   getAllProductsStockService,
+  getProductOrderSummaryService,
 };
+

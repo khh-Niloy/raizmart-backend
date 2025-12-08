@@ -32,6 +32,9 @@ productRoutes.get("/featured", productController.getFeaturedProducts);
 // GET /api/v1/products/stock - Get stock for all products
 productRoutes.get("/stock", productController.getAllProductsStock);
 
+// GET /api/v1/products/order-summary - Aggregate product order summary
+productRoutes.get("/order-summary", productController.getProductOrderSummary);
+
 // GET /api/v1/products/:id - Get single product by ID
 productRoutes.get("/:id", productController.getProductById);
 

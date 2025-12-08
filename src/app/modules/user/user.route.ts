@@ -15,6 +15,13 @@ userRoutes.post(
 
 userRoutes.get(
   "/me",
-  roleBasedProtection(Role.ADMIN, Role.USER),
+  roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN, Role.USER),
   userController.getUser
+);
+
+// Admin: Get users order summary (only delivered orders)
+userRoutes.get(
+  "/order-summary",
+  roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN),
+  userController.getUsersOrderSummary
 );

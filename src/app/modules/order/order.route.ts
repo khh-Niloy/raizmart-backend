@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { orderController } from "./order.controller";
 import { zodValidation } from "../../middleware/zodValidate";
-import { createOrderZodSchema } from "./order.validation";
+import { createOrderZodSchema, updateOrderStatusZodSchema } from "./order.validation";
 import { roleBasedProtection } from "../../middleware/roleBasedProtection";
 import { Role } from "../user/user.interface";
 
@@ -20,16 +20,25 @@ orderRoutes.post(
 orderRoutes.get("/my", roleBasedProtection(...Object.values(Role)), orderController.getMyOrders);
 
 // Admin: Get all orders (no pagination)
-orderRoutes.get("/", roleBasedProtection(Role.ADMIN), orderController.getAllOrdersNoPagination);
+orderRoutes.get("/", roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN), orderController.getAllOrdersNoPagination);
 
 // Admin: Search orders by user info (name, email, or phone)
-orderRoutes.get("/search", roleBasedProtection(Role.ADMIN), orderController.searchOrdersByUser);
+orderRoutes.get("/search", roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN), orderController.searchOrdersByUser);
 
 // Get order details by Slug (owner or admin) - must be before /:id
 orderRoutes.get(
   "/slug/:slug",
   roleBasedProtection(...Object.values(Role)),
   orderController.getOrderBySlug
+);
+
+// Admin: Update order status (must be before /:id route)
+orderRoutes.patch(
+  "/:id/status",
+  roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  zodValidation(updateOrderStatusZodSchema as any),
+  orderController.updateOrderStatus
 );
 
 // Get order details by ID (owner or admin)
