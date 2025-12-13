@@ -2,7 +2,15 @@ import { Types } from "mongoose";
 
 export type PaymentMethod = "COD" | "CARD" | "BKASH" | "NAGAD";
 export type DeliveryMethod = "COURIER" | "STORE_PICKUP";
-export type OrderStatus = "REQUESTED" | "OUT_FOR_DELIVERY";
+export type OrderStatus =
+  | "pending"
+  | "approved"
+  | "hold"
+  | "cancel"
+  | "dispatch"
+  | "sent_with_pathao"
+  | "delivered"
+  | "returned";
 
 export interface OrderCustomer {
   fullName: string;
@@ -69,6 +77,15 @@ export interface IOrder {
   idempotencyKey?: string;
   clientReferenceId?: string;
   notes?: string;
+  pathao?: {
+    consignmentId?: string;
+    merchantOrderId?: string;
+    orderStatus?: string;
+    deliveryFee?: number;
+    payload?: unknown;
+    response?: unknown;
+    pushedAt?: Date;
+  };
   createdAt: Date;
   updatedAt: Date;
 }

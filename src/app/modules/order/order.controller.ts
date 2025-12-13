@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { createOrderZodSchema } from "./order.validation";
+import { createOrderZodSchema, updateOrderStatusZodSchema } from "./order.validation";
 import { orderService } from "./order.service";
 import { logger } from "../../utils/logger";
 import { getConditionalData } from "../../utils/responseHelper";
@@ -43,6 +43,7 @@ const getMyOrders = async (req: Request, res: Response) => {
       page: req.query.page as string | undefined,
       limit: req.query.limit as string | undefined,
       sort: req.query.sort as string | undefined,
+      status: req.query.status as string | undefined,
     });
     const responseData = {
       ...data,
@@ -143,6 +144,7 @@ const searchOrdersByUser = async (req: Request, res: Response) => {
       page: pageStr,
       limit: limitStr,
       sort,
+      status: req.query.status as string | undefined,
     });
 
     const durationMs = Date.now() - startedAt;
@@ -177,69 +179,21 @@ const searchOrdersByUser = async (req: Request, res: Response) => {
   }
 };
 
-const downloadOrdersPDF = async (req: Request, res: Response) => {
+const updateOrderStatus = async (req: Request, res: Response) => {
   try {
-    const startDate = req.query.startDate as string | undefined;
-    const endDate = req.query.endDate as string | undefined;
-
-    // Validate date range
-    if (!startDate || !endDate) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Both startDate and endDate are required" 
-      });
-    }
-
-    // Fetch orders based on date range
-    const data = await orderService.getAllOrdersNoPagination({
-      sort: req.query.sort as string | undefined,
-      status: req.query.status as string | undefined,
-      startDate,
-      endDate,
+    const parsed = await updateOrderStatusZodSchema.parseAsync(req.body);
+    const orderId = req.params.id;
+    const order = await orderService.updateOrderStatus(orderId, parsed.status);
+    res.status(200).json({
+      success: true,
+      message: "Order status updated",
+      data: getConditionalData(order),
     });
-
-    const orders = data.items || [];
-    
-    logger.log(`Generating PDF for ${orders.length} orders from ${startDate} to ${endDate}`);
-    
-    if (orders.length === 0) {
-      return res.status(404).json({ 
-        success: false, 
-        message: "No orders found for the specified date range" 
-      });
-    }
-
-    // Generate PDF
-    const pdfBuffer = await generateOrdersPDF(orders as any[], {
-      startDate,
-      endDate,
-    });
-
-    if (!pdfBuffer || pdfBuffer.length === 0) {
-      logger.log("Error: PDF buffer is empty");
-      return res.status(500).json({ 
-        success: false, 
-        message: "Failed to generate PDF - empty buffer" 
-      });
-    }
-
-    logger.log(`PDF generated successfully, size: ${pdfBuffer.length} bytes`);
-
-    // Set response headers for PDF download
-    const filename = `orders_${startDate}_to_${endDate}.pdf`;
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.setHeader("Content-Length", pdfBuffer.length.toString());
-
-    // Send PDF buffer
-    res.send(pdfBuffer);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
-    logger.log("PDF generation error:", error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || "Failed to generate PDF" 
-    });
+    const status = error.status || 400;
+    const message = error?.issues?.[0]?.message || error?.message || "Failed to update order status";
+    res.status(status).json({ success: false, message });
   }
 };
 
@@ -251,7 +205,7 @@ export const orderController = {
   getOrderById,
   getOrderBySlug,
   searchOrdersByUser,
-  downloadOrdersPDF,
+  updateOrderStatus,
 };
 
 

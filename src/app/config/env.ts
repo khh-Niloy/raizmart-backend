@@ -20,12 +20,13 @@ interface IEnvVars {
   GOOGLE_CALLBACK_URL: string;
   FRONTEND_URL: string;
   EXPRESS_SESSION: string;
-  SMTP_USER: string;
-  SMTP_PASS: string;
-  SMTP_PORT: string;
-  SMTP_HOST: string;
-  SMTP_FROM: string;
-  GOOGLE_SCRIPT_URL: string;
+  PATHAO_CLIENT_ID: string;
+  PATHAO_CLIENT_SECRET: string;
+  PATHAO_STORE_ID: string;
+  PATHAO_BASE_URL: string;
+  PATHAO_USERNAME: string;
+  PATHAO_PASSWORD: string;
+  PATHAO_GRANT_TYPE: string;
 }
 
 const loadEnvVars = (): IEnvVars => {
@@ -48,12 +49,13 @@ const loadEnvVars = (): IEnvVars => {
     "GOOGLE_CALLBACK_URL",
     "FRONTEND_URL",
     "EXPRESS_SESSION",
-    "SMTP_USER",
-    "SMTP_PASS",
-    "SMTP_PORT",
-    "SMTP_HOST",
-    "SMTP_FROM",
-    "GOOGLE_SCRIPT_URL",
+    "PATHAO_CLIENT_ID",
+    "PATHAO_CLIENT_SECRET",
+    "PATHAO_STORE_ID",
+    "PATHAO_BASE_URL",
+    "PATHAO_USERNAME",
+    "PATHAO_PASSWORD",
+    "PATHAO_GRANT_TYPE",
   ];
   requiredEnvVar.forEach((key) => {
     if (!process.env[key]) {
@@ -79,12 +81,13 @@ const loadEnvVars = (): IEnvVars => {
     GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL as string,
     FRONTEND_URL: process.env.FRONTEND_URL as string,
     EXPRESS_SESSION: process.env.EXPRESS_SESSION as string,
-    SMTP_USER: process.env.SMTP_USER as string,
-    SMTP_PASS: process.env.SMTP_PASS as string,
-    SMTP_PORT: process.env.SMTP_PORT as string,
-    SMTP_HOST: process.env.SMTP_HOST as string,
-    SMTP_FROM: process.env.SMTP_FROM as string,
-    GOOGLE_SCRIPT_URL: process.env.GOOGLE_SCRIPT_URL as string,
+    PATHAO_CLIENT_ID: process.env.PATHAO_CLIENT_ID as string,
+    PATHAO_CLIENT_SECRET: process.env.PATHAO_CLIENT_SECRET as string,
+    PATHAO_STORE_ID: process.env.PATHAO_STORE_ID as string,
+    PATHAO_BASE_URL: process.env.PATHAO_BASE_URL as string,
+    PATHAO_USERNAME: process.env.PATHAO_USERNAME as string,
+    PATHAO_PASSWORD: process.env.PATHAO_PASSWORD as string,
+    PATHAO_GRANT_TYPE: process.env.PATHAO_GRANT_TYPE as string,
   };
 };
 

@@ -34,8 +34,8 @@ const orderSchema = new Schema<IOrder>(
     userId: { type: Schema.Types.ObjectId, ref: "User" },
     status: {
       type: String,
-      enum: ["REQUESTED", "OUT_FOR_DELIVERY"],
-      default: "REQUESTED",
+    enum: ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "delivered", "returned"],
+      default: "pending",
     },
     currency: { type: String, default: "BDT" },
     customer: {
@@ -70,6 +70,15 @@ const orderSchema = new Schema<IOrder>(
     idempotencyKey: { type: String },
     clientReferenceId: { type: String },
     notes: { type: String },
+    pathao: {
+      consignmentId: { type: String },
+      merchantOrderId: { type: String },
+      orderStatus: { type: String },
+      deliveryFee: { type: Number },
+      payload: { type: Schema.Types.Mixed },
+      response: { type: Schema.Types.Mixed },
+      pushedAt: { type: Date },
+    },
   },
   { timestamps: true, versionKey: false }
 );

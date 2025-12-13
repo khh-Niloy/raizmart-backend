@@ -15,39 +15,13 @@ userRoutes.post(
 
 userRoutes.get(
   "/me",
-  roleBasedProtection(Role.ADMIN, Role.USER),
+  roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN, Role.USER),
   userController.getUser
 );
 
-userRoutes.get(
-  "/admins",
-  roleBasedProtection(Role.ADMIN),
-  userController.getAllAdmins
-);
-
+// Admin: Get users order summary (only delivered orders)
 userRoutes.get(
   "/order-summary",
-  roleBasedProtection(Role.ADMIN),
-  userController.getUsersOrderDetails
-);
-
-userRoutes.post(
-  "/create-admin",
-  roleBasedProtection(Role.ADMIN),
-  zodValidation(createAdminZodSchema),
-  userController.createAdmin
-);
-
-userRoutes.patch(
-  "/update-role",
-  roleBasedProtection(Role.ADMIN),
-  zodValidation(updateRoleZodSchema),
-  userController.updateRole
-);
-
-userRoutes.patch(
-  "/me",
-  roleBasedProtection(Role.ADMIN, Role.USER),
-  zodValidation(updateUserZodSchema),
-  userController.updateUser
+  roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN),
+  userController.getUsersOrderSummary
 );
