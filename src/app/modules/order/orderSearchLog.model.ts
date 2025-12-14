@@ -30,7 +30,20 @@ const orderSearchLogSchema = new Schema<IOrderSearchLog>(
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for order search log queries - DO NOT REMOVE
+
+// Time-based queries (most common - log analysis)
 orderSearchLogSchema.index({ createdAt: -1 });
+
+// Actor-based queries (user-specific search history)
+orderSearchLogSchema.index({ actorId: 1, createdAt: -1 });
+
+// Search term analysis (for analytics)
+// Note: searchTerm already has index: true in schema definition, but we keep this for clarity
+orderSearchLogSchema.index({ searchTerm: 1 });
 
 export const OrderSearchLog = model<IOrderSearchLog>("OrderSearchLog", orderSearchLogSchema);
 

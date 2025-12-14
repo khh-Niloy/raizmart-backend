@@ -14,6 +14,17 @@ const offerSchema = new Schema<IOffer>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for offer queries - DO NOT REMOVE
+
+// Active offer listings (most common query)
+offerSchema.index({ status: 1, createdAt: -1 });
+
+// Active offers with valid end date (for filtering expired offers)
+offerSchema.index({ status: 1, endAt: 1, createdAt: -1 });
+
 export const Offer = model<IOffer>("Offer", offerSchema);
 
 

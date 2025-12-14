@@ -14,6 +14,18 @@ const categorySchema = new Schema<ICategory>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for category queries - DO NOT REMOVE
+
+// Slug lookup (already unique, but explicit for query optimization)
+// Note: unique: true on slug field already creates an index
+categorySchema.index({ slug: 1 }, { unique: true });
+
+// General category listings
+categorySchema.index({ createdAt: -1 });
+
 export const Category = model<ICategory>("Category", categorySchema);
 
 

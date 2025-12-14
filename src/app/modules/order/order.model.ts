@@ -83,6 +83,34 @@ const orderSchema = new Schema<IOrder>(
   { timestamps: true, versionKey: false }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for order queries - DO NOT REMOVE
+
+// User order history (most common query)
+orderSchema.index({ userId: 1, createdAt: -1 });
+
+// Status filtering (admin order management) and date range queries
+orderSchema.index({ status: 1, createdAt: -1 });
+
+// Compound index for user orders by status
+orderSchema.index({ userId: 1, status: 1, createdAt: -1 });
+
+// Product order summary queries (find orders containing specific product)
+orderSchema.index({ "items.productId": 1, status: 1, createdAt: -1 });
+
+// Order slug lookup (already unique, but explicit for query optimization)
+// Note: unique: true on order_slug already creates an index
+orderSchema.index({ order_slug: 1 }, { unique: true });
+
+// Customer search (by email, phone in embedded customer object)
+orderSchema.index({ "customer.email": 1 });
+orderSchema.index({ "customer.phone": 1 });
+
+// Idempotency key (for preventing duplicate orders)
+orderSchema.index({ idempotencyKey: 1 }, { sparse: true });
+
 export const Order = model<IOrder>("Order", orderSchema);
 
 

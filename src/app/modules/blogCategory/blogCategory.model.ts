@@ -11,4 +11,16 @@ const blogCategorySchema = new Schema<IBlogCategory>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for blog category queries - DO NOT REMOVE
+
+// Name lookup (already unique, but explicit for query optimization)
+// Note: unique: true on name field already creates an index
+blogCategorySchema.index({ name: 1 }, { unique: true });
+
+// General blog category listings
+blogCategorySchema.index({ createdAt: -1 });
+
 export const BlogCategory = model<IBlogCategory>("BlogCategory", blogCategorySchema);

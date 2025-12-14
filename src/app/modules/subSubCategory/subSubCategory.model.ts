@@ -16,6 +16,23 @@ const subSubCategorySchema = new Schema<ISubSubCategory>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for sub-subcategory queries - DO NOT REMOVE
+
+// Subcategory-based lookup (most common query)
+subSubCategorySchema.index({ subcategory: 1, createdAt: -1 });
+
+// Slug lookup (for product service queries)
+subSubCategorySchema.index({ slug: 1, subcategory: 1 });
+
+// Active sub-subcategories
+subSubCategorySchema.index({ isActive: 1, createdAt: -1 });
+
+// General sub-subcategory listings
+subSubCategorySchema.index({ createdAt: -1 });
+
 // Keep parent Subcategory.subSubcategories in sync when a SubSubCategory is created
 subSubCategorySchema.post("save", async function (doc) {
   await Subcategory.updateOne(
