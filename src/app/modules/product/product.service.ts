@@ -9,8 +9,74 @@ import { parsePagination, buildMeta } from "../../utils/pagination";
 import { Category } from "../category/category.model";
 import { Subcategory } from "../subcategory/subcategory.model";
 import { SubSubCategory } from "../subSubCategory/subSubCategory.model";
+import { Brand } from "../brand/brand.model";
 import { logger } from "../../utils/logger";
 import { Order } from "../order/order.model";
+
+/**
+ * Manual population helper to fix N+1 query problems
+ * Fetches related data in batch and maps in memory (4 queries total instead of 1+3N)
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const populateProductRelations = async (products: any[]) => {
+  if (!products || products.length === 0) return products;
+
+  // Collect all unique IDs
+  const categoryIds = new Set<string>();
+  const subCategoryIds = new Set<string>();
+  const subSubCategoryIds = new Set<string>();
+  const brandIds = new Set<string>();
+
+  products.forEach((p: any) => {
+    if (p.category) categoryIds.add(String(p.category));
+    if (p.subCategory) subCategoryIds.add(String(p.subCategory));
+    if (p.subSubCategory) subSubCategoryIds.add(String(p.subSubCategory));
+    if (p.brand) brandIds.add(String(p.brand));
+  });
+
+  // Batch fetch all related data in parallel (4 queries total)
+  const [categories, subCategories, subSubCategories, brands] = await Promise.all([
+    categoryIds.size > 0
+      ? Category.find({ _id: { $in: Array.from(categoryIds) } })
+          .select("name slug")
+          .lean()
+      : [],
+    subCategoryIds.size > 0
+      ? Subcategory.find({ _id: { $in: Array.from(subCategoryIds) } })
+          .select("name slug")
+          .lean()
+      : [],
+    subSubCategoryIds.size > 0
+      ? SubSubCategory.find({ _id: { $in: Array.from(subSubCategoryIds) } })
+          .select("name slug")
+          .lean()
+      : [],
+    brandIds.size > 0
+      ? Brand.find({ _id: { $in: Array.from(brandIds) } })
+          .select("name slug")
+          .lean()
+      : [],
+  ]);
+
+  // Create lookup maps
+  const categoryMap = new Map<string, any>();
+  categories.forEach((c: any) => categoryMap.set(String(c._id), c));
+  const subCategoryMap = new Map<string, any>();
+  subCategories.forEach((s: any) => subCategoryMap.set(String(s._id), s));
+  const subSubCategoryMap = new Map<string, any>();
+  subSubCategories.forEach((s: any) => subSubCategoryMap.set(String(s._id), s));
+  const brandMap = new Map<string, any>();
+  brands.forEach((b: any) => brandMap.set(String(b._id), b));
+
+  // Map relations in memory
+  return products.map((p: any) => ({
+    ...p,
+    category: p.category ? categoryMap.get(String(p.category)) || p.category : p.category,
+    subCategory: p.subCategory ? subCategoryMap.get(String(p.subCategory)) || p.subCategory : p.subCategory,
+    subSubCategory: p.subSubCategory ? subSubCategoryMap.get(String(p.subSubCategory)) || p.subSubCategory : p.subSubCategory,
+    brand: p.brand ? brandMap.get(String(p.brand)) || p.brand : p.brand,
+  }));
+};
 
 const createProductService = async (
   body: Partial<IProduct> & { manualVariants?: ICreateVariant[] },
@@ -205,17 +271,18 @@ const getProductsService = async (query?: { page?: number | string; limit?: numb
       filter.status = query.status;
     }
 
-    const [items, total] = await Promise.all([
+    const [itemsRaw, total] = await Promise.all([
       Product.find(filter)
-        .populate({ path: "category", select: "name slug" })
-        .populate({ path: "subCategory", select: "name slug" })
-        .populate({ path: "brand", select: "name slug" })
+        .select("name slug category subCategory brand images price status isFeatured isTrending isNewArrival isBrandProduct createdAt")
         .sort(sort)
         .skip(skip)
         .limit(limit)
         .lean(),
       Product.countDocuments(filter),
     ]);
+
+    // Manual population to fix N+1 query problem (4 queries total instead of 1+3N)
+    const items = await populateProductRelations(itemsRaw);
 
     const meta = buildMeta(total, page, limit);
     return { items, meta };
@@ -227,15 +294,16 @@ const getProductsService = async (query?: { page?: number | string; limit?: numb
 
 const getNewArrivalsService = async () => {
   try {
-    const products = await Product.find({
+    const productsRaw = await Product.find({
       isNewArrival: true,
       status: "active",
     })
-      .populate("category")
-      .populate("subCategory")
-      .populate("brand")
-      .sort({ createdAt: -1 });
+      .select("name slug category subCategory brand images price status createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
 
+    // Manual population to fix N+1 query problem
+    const products = await populateProductRelations(productsRaw);
     return products;
   } catch (error) {
     logger.error("Error in getNewArrivalsService:", error);
@@ -245,14 +313,16 @@ const getNewArrivalsService = async () => {
 
 const getFeaturedProductsService = async () => {
   try {
-    const products = await Product.find({ 
+    const productsRaw = await Product.find({ 
       isFeatured: true,
       status: "active" // Only return active products
     })
-      .populate("category")
-      .populate("subCategory")
-      .populate("brand")
-      .sort({ createdAt: -1 });
+      .select("name slug category subCategory brand images price status createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Manual population to fix N+1 query problem
+    const products = await populateProductRelations(productsRaw);
     return products;
   } catch (error) {
     logger.error("Error in getFeaturedProductsService:", error);
@@ -384,18 +454,18 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
     filter.$or = or;
   }
 
-  const [items, total] = await Promise.all([
+  const [itemsRaw, total] = await Promise.all([
     Product.find(filter)
-      .populate({ path: "category", select: "name slug" })
-      .populate({ path: "subCategory", select: "name slug" })
-      .populate({ path: "subSubCategory", select: "name slug" })
-      .populate({ path: "brand", select: "name slug" })
+      .select("name slug category subCategory subSubCategory brand images price status createdAt")
       .sort(sort)
       .skip(skip)
       .limit(limit)
       .lean(),
     Product.countDocuments(filter),
   ]);
+
+  // Manual population to fix N+1 query problem
+  const items = await populateProductRelations(itemsRaw);
 
   const meta = buildMeta(total, page, limit);
 
@@ -404,16 +474,14 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
 
 const getProductByIdService = async (id: string) => {
   try {
-    const product = await Product.findById(id)
-      .populate("category")
-      .populate("subCategory")
-      .populate("subSubCategory")
-      .populate("brand");
+    const productRaw = await Product.findById(id).lean();
 
-    if (!product) {
+    if (!productRaw) {
       throw new Error("Product not found");
     }
 
+    // Manual population to fix N+1 query problem
+    const [product] = await populateProductRelations([productRaw]);
     return product;
   } catch (error) {
     logger.error("Error in getProductByIdService:", error);
@@ -445,12 +513,9 @@ const searchProductsService = async (query: SearchQuery) => {
     status: "active" // Only return active products
   } as any;
 
-  const [items, total] = await Promise.all([
+  const [itemsRaw, total] = await Promise.all([
     Product.find(filter)
-      .populate({ path: "category", select: "name slug" })
-      .populate({ path: "subCategory", select: "name slug" })
-      .populate({ path: "subSubCategory", select: "name slug" })
-      .populate({ path: "brand", select: "name slug" })
+      .select("name slug category subCategory subSubCategory brand images price status createdAt")
       .sort(sort)
       .skip(skip)
       .limit(limit)
@@ -458,27 +523,28 @@ const searchProductsService = async (query: SearchQuery) => {
     Product.countDocuments(filter),
   ]);
 
+  // Manual population to fix N+1 query problem
+  const items = await populateProductRelations(itemsRaw);
+
   const meta = buildMeta(total, page, limit);
   return { items, meta };
 };
 
 const getProductBySlugService = async (slug: string) => {
   try {
-    const product = await Product.findOne({ 
+    const productRaw = await Product.findOne({ 
       slug,
       status: "active" // Only return active products
-    })
-      .populate({ path: "category" })
-      .populate({ path: "subCategory" })
-      .populate({ path: "subSubCategory" })
-      .populate({ path: "brand" });
+    }).lean();
 
-    if (!product) {
+    if (!productRaw) {
       const err: any = new Error("Product not found");
       err.status = 404;
       throw err;
     }
 
+    // Manual population to fix N+1 query problem
+    const [product] = await populateProductRelations([productRaw]);
     return product;
   } catch (error) {
     logger.error("Error in getProductBySlugService:", error);
@@ -843,25 +909,25 @@ const updateProductService = async (
       logger.log("updateQuery.$set.variants:", JSON.stringify(updateQuery.$set.variants.map((v: any) => ({ sku: v.sku, isActive: v.isActive })), null, 2));
     }
     
-    updatedProduct = await Product.findByIdAndUpdate(
+    const updatedProductRaw = await Product.findByIdAndUpdate(
       id,
       updateQuery,
       { new: true, runValidators: true }
-    )
-      .populate("category")
-      .populate("subCategory")
-      .populate("subSubCategory")
-      .populate("brand");
+    ).lean();
+    
+    // Manual population to fix N+1 query problem
+    const [updatedProductPopulated] = updatedProductRaw ? await populateProductRelations([updatedProductRaw]) : [null];
+    updatedProduct = updatedProductPopulated as any;
   } else {
     // No variants to update, proceed normally
-    updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
+    const updatedProductRaw = await Product.findByIdAndUpdate(id, updateData, {
       new: true,
       runValidators: true,
-    })
-      .populate("category")
-      .populate("subCategory")
-      .populate("subSubCategory")
-      .populate("brand");
+    }).lean();
+    
+    // Manual population to fix N+1 query problem
+    const [updatedProductPopulated] = updatedProductRaw ? await populateProductRelations([updatedProductRaw]) : [null];
+    updatedProduct = updatedProductPopulated as any;
   }
 
   logger.log("\n=== SAVED PRODUCT VARIANTS ===");
@@ -875,66 +941,65 @@ const updateProductService = async (
 };
 
 const toggleFeaturedService = async (id: string, isFeatured: boolean) => {
-  const product = await Product.findByIdAndUpdate(
+  const productRaw = await Product.findByIdAndUpdate(
     id,
     { isFeatured },
     { new: true, runValidators: true }
-  )
-    .populate("category")
-    .populate("subCategory")
-    .populate("brand");
+  ).lean();
 
-  if (!product) {
+  if (!productRaw) {
     throw new Error("Product not found");
   }
 
+  // Manual population to fix N+1 query problem
+  const [product] = await populateProductRelations([productRaw]);
   return product;
 };
 
 const toggleFreeDeliveryService = async (id: string, isFreeDelivery: boolean) => {
-  const product = await Product.findByIdAndUpdate(
+  const productRaw = await Product.findByIdAndUpdate(
     id,
     { isFreeDelivery },
     { new: true, runValidators: true }
-  )
-    .populate("category")
-    .populate("subCategory")
-    .populate("brand");
+  ).lean();
 
-  if (!product) {
+  if (!productRaw) {
     throw new Error("Product not found");
   }
 
+  // Manual population to fix N+1 query problem
+  const [product] = await populateProductRelations([productRaw]);
   return product;
 };
 
 const toggleTrendingService = async (id: string, isTrending: boolean) => {
-  const product = await Product.findByIdAndUpdate(
+  const productRaw = await Product.findByIdAndUpdate(
     id,
     { isTrending },
     { new: true, runValidators: true }
-  )
-    .populate("category")
-    .populate("subCategory")
-    .populate("brand");
+  ).lean();
 
-  if (!product) {
+  if (!productRaw) {
     throw new Error("Product not found");
   }
 
+  // Manual population to fix N+1 query problem
+  const [product] = await populateProductRelations([productRaw]);
   return product;
 };
 
 const getBrandProductsService = async () => {
   try {
-    const products = await Product.find({
+    const productsRaw = await Product.find({
       isBrandProduct: true,
       status: "active",
     })
-      .populate("category")
-      .populate("subCategory")
-      .populate("brand")
-      .sort({ createdAt: -1 });
+      .select("name slug category subCategory brand images price status createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Manual population to fix N+1 query problem
+    const products = await populateProductRelations(productsRaw);
     return products;
   } catch (error) {
     logger.error("Error in getBrandProductsService:", error);
@@ -943,55 +1008,51 @@ const getBrandProductsService = async () => {
 };
 
 const toggleNewArrivalService = async (id: string, isNewArrival: boolean) => {
-  const product = await Product.findByIdAndUpdate(
+  const productRaw = await Product.findByIdAndUpdate(
     id,
     { isNewArrival },
     { new: true, runValidators: true }
-  )
-    .populate("category")
-    .populate("subCategory")
-    .populate("brand");
+  ).lean();
 
-  if (!product) {
+  if (!productRaw) {
     throw new Error("Product not found");
   }
 
+  // Manual population to fix N+1 query problem
+  const [product] = await populateProductRelations([productRaw]);
   return product;
 };
 
 const toggleBrandProductService = async (id: string, isBrandProduct: boolean) => {
-  const product = await Product.findByIdAndUpdate(
+  const productRaw = await Product.findByIdAndUpdate(
     id,
     { isBrandProduct },
     { new: true, runValidators: true }
-  )
-    .populate("category")
-    .populate("subCategory")
-    .populate("brand");
+  ).lean();
 
-  if (!product) {
+  if (!productRaw) {
     throw new Error("Product not found");
   }
 
+  // Manual population to fix N+1 query problem
+  const [product] = await populateProductRelations([productRaw]);
   return product;
 };
 
 const deleteProductService = async (id: string) => {
   try {
-    const product = await Product.findByIdAndUpdate(
+    const productRaw = await Product.findByIdAndUpdate(
       id,
       { status: "inactive" },
       { new: true, runValidators: true }
-    )
-      .populate("category")
-      .populate("subCategory")
-      .populate("subSubCategory")
-      .populate("brand");
+    ).lean();
 
-    if (!product) {
+    if (!productRaw) {
       throw new Error("Product not found");
     }
 
+    // Manual population to fix N+1 query problem
+    const [product] = await populateProductRelations([productRaw]);
     return product;
   } catch (error) {
     logger.error("Error in deleteProductService:", error);
@@ -1292,14 +1353,16 @@ export const productServices = {
   getBrandProductsService,
   getTrendingProductsService: async () => {
     try {
-      const products = await Product.find({
+      const productsRaw = await Product.find({
         isTrending: true,
         status: "active",
       })
-        .populate("category")
-        .populate("subCategory")
-        .populate("brand")
-        .sort({ createdAt: -1 });
+        .select("name slug category subCategory brand images price status createdAt")
+        .sort({ createdAt: -1 })
+        .lean();
+
+      // Manual population to fix N+1 query problem
+      const products = await populateProductRelations(productsRaw);
       return products;
     } catch (error) {
       logger.error("Error in getTrendingProductsService:", error);
