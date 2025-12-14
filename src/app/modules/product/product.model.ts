@@ -140,6 +140,8 @@ const productSchema = new Schema<IProduct>(
     discountedPrice: { type: Number, min: 0 },
     isFreeDelivery: { type: Boolean, default: false },
     isTrending: { type: Boolean, default: false },
+    isNewArrival: { type: Boolean, default: false },
+    isBrandProduct: { type: Boolean, default: false },
     isWarrantyAvailable: { type: Boolean, default: false },
   },
   {

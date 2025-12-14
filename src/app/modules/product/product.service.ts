@@ -211,11 +211,8 @@ const getProductsService = async () => {
 
 const getNewArrivalsService = async () => {
   try {
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
     const products = await Product.find({
-      createdAt: { $gte: sevenDaysAgo },
+      isNewArrival: true,
       status: "active",
     })
       .populate("category")
@@ -912,6 +909,57 @@ const toggleTrendingService = async (id: string, isTrending: boolean) => {
   return product;
 };
 
+const getBrandProductsService = async () => {
+  try {
+    const products = await Product.find({
+      isBrandProduct: true,
+      status: "active",
+    })
+      .populate("category")
+      .populate("subCategory")
+      .populate("brand")
+      .sort({ createdAt: -1 });
+    return products;
+  } catch (error) {
+    logger.error("Error in getBrandProductsService:", error);
+    throw error;
+  }
+};
+
+const toggleNewArrivalService = async (id: string, isNewArrival: boolean) => {
+  const product = await Product.findByIdAndUpdate(
+    id,
+    { isNewArrival },
+    { new: true, runValidators: true }
+  )
+    .populate("category")
+    .populate("subCategory")
+    .populate("brand");
+
+  if (!product) {
+    throw new Error("Product not found");
+  }
+
+  return product;
+};
+
+const toggleBrandProductService = async (id: string, isBrandProduct: boolean) => {
+  const product = await Product.findByIdAndUpdate(
+    id,
+    { isBrandProduct },
+    { new: true, runValidators: true }
+  )
+    .populate("category")
+    .populate("subCategory")
+    .populate("brand");
+
+  if (!product) {
+    throw new Error("Product not found");
+  }
+
+  return product;
+};
+
 const deleteProductService = async (id: string) => {
   try {
     const product = await Product.findByIdAndUpdate(
@@ -1225,6 +1273,7 @@ export const productServices = {
   getProductsService,
   getNewArrivalsService,
   getFeaturedProductsService,
+  getBrandProductsService,
   getTrendingProductsService: async () => {
     try {
       const products = await Product.find({
@@ -1249,6 +1298,8 @@ export const productServices = {
   toggleFeaturedService,
   toggleFreeDeliveryService,
   toggleTrendingService,
+  toggleNewArrivalService,
+  toggleBrandProductService,
   deleteProductService,
   getAllProductsStockService,
   getProductOrderSummaryService,
