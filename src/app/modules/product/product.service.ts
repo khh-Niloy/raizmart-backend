@@ -194,15 +194,31 @@ const createProductService = async (
   return product;
 };
 
-const getProductsService = async () => {
+const getProductsService = async (query?: { page?: number | string; limit?: number | string; sort?: string; status?: string }) => {
   try {
-    const products = await Product.find()
-      .populate("category")
-      .populate("subCategory")
-      .populate("brand")
-      .sort({ createdAt: -1 });
+    const { page, limit, skip, sort } = parsePagination(query || {});
+    
+    // Build filter
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const filter: any = {};
+    if (query?.status) {
+      filter.status = query.status;
+    }
 
-    return products;
+    const [items, total] = await Promise.all([
+      Product.find(filter)
+        .populate({ path: "category", select: "name slug" })
+        .populate({ path: "subCategory", select: "name slug" })
+        .populate({ path: "brand", select: "name slug" })
+        .sort(sort)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Product.countDocuments(filter),
+    ]);
+
+    const meta = buildMeta(total, page, limit);
+    return { items, meta };
   } catch (error) {
     logger.error("Error in getProductsService:", error);
     throw error;

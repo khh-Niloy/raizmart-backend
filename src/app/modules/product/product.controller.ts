@@ -51,13 +51,22 @@ const getNewArrivals = async (_req: Request, res: Response) => {
   }
 };
 
-const getProducts = async (_req: Request, res: Response) => {
+const getProducts = async (req: Request, res: Response) => {
   try {
-    const products = await productServices.getProductsService();
+    const data = await productServices.getProductsService({
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
+      status: req.query.status as string | undefined,
+    });
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
     res.status(200).json({
       success: true,
       message: "Products fetched successfully",
-      data: getConditionalData(products),
+      ...responseData,
     });
   } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
