@@ -912,6 +912,29 @@ const toggleTrendingService = async (id: string, isTrending: boolean) => {
   return product;
 };
 
+const deleteProductService = async (id: string) => {
+  try {
+    const product = await Product.findByIdAndUpdate(
+      id,
+      { status: "inactive" },
+      { new: true, runValidators: true }
+    )
+      .populate("category")
+      .populate("subCategory")
+      .populate("subSubCategory")
+      .populate("brand");
+
+    if (!product) {
+      throw new Error("Product not found");
+    }
+
+    return product;
+  } catch (error) {
+    logger.error("Error in deleteProductService:", error);
+    throw error;
+  }
+};
+
 const getAllProductsStockService = async () => {
   const products = await Product.find()
     .select("name slug variants stock price status images attributes")
@@ -1226,6 +1249,7 @@ export const productServices = {
   toggleFeaturedService,
   toggleFreeDeliveryService,
   toggleTrendingService,
+  deleteProductService,
   getAllProductsStockService,
   getProductOrderSummaryService,
 };

@@ -197,11 +197,57 @@ const updateOrderStatus = async (req: Request, res: Response) => {
   }
 };
 
+const downloadOrdersPDF = async (req: Request, res: Response) => {
+  try {
+    const startDate = req.query.startDate as string | undefined;
+    const endDate = req.query.endDate as string | undefined;
+
+    // Get orders based on date range
+    const data = await orderService.getAllOrdersNoPagination({
+      sort: req.query.sort as string | undefined,
+      status: req.query.status as string | undefined,
+      startDate,
+      endDate,
+    });
+
+    if (!data.items || data.items.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No orders found for the specified criteria",
+      });
+    }
+
+    // Generate PDF
+    const pdfBuffer = await generateOrdersPDF(data.items, {
+      startDate,
+      endDate,
+    });
+
+    // Set response headers for PDF download
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="orders-${startDate || "all"}-${endDate || "all"}.pdf"`
+    );
+    res.setHeader("Content-Length", pdfBuffer.length.toString());
+
+    // Send PDF buffer
+    res.status(200).send(pdfBuffer);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to generate PDF",
+    });
+  }
+};
+
 export const orderController = {
   createOrder,
   getMyOrders,
   // getAllOrders,
   getAllOrdersNoPagination,
+  downloadOrdersPDF,
   getOrderById,
   getOrderBySlug,
   searchOrdersByUser,

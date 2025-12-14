@@ -26,7 +26,7 @@ export const computeExpiry = (expiresIn?: number, bufferSeconds: number = 60): D
 export const buildRecipientAddress = (order: IOrder): string => {
   const parts = [
     order.customer?.address,
-    order.customer?.upazila,
+    order.customer?.thana,
     order.customer?.district,
     order.customer?.division,
     order.customer?.postalCode,

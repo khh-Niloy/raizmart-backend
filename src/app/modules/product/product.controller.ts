@@ -296,6 +296,7 @@ const getProductOrderSummary = async (req: Request, res: Response) => {
 
 export const productController = {
   createProduct,
+  deleteProduct,
   getProducts,
   getNewArrivals,
   getFeaturedProducts,
