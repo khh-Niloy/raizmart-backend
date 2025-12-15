@@ -14,6 +14,14 @@ const categorySchema = new Schema<ICategory>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for category queries - DO NOT REMOVE
+
+// General category listings
+categorySchema.index({ createdAt: -1 });
+
 export const Category = model<ICategory>("Category", categorySchema);
 
 

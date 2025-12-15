@@ -1,6 +1,7 @@
 import { IBlog } from "./blog.interface";
 import { Blog } from "./blog.model";
 import { generateUniqueSlug } from "../../utils/slug";
+import { parsePagination, buildMeta } from "../../utils/pagination";
 
 const createBlogService = async (payload: Partial<IBlog>) => {
   const { blogTitle, category, tags, image, blogContent } = payload;
@@ -20,9 +21,29 @@ const createBlogService = async (payload: Partial<IBlog>) => {
   return blog;
 };
 
-const getBlogsService = async () => {
-  const blogs = await Blog.find().populate("category").sort({ createdAt: -1 });
-  return blogs;
+const getBlogsService = async (query?: { page?: number | string; limit?: number | string; sort?: string; status?: string }) => {
+  const { page, limit, skip, sort } = parsePagination(query || {});
+  
+  // Build filter
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const filter: any = {};
+  if (query?.status) {
+    filter.status = query.status;
+  }
+
+  const [items, total] = await Promise.all([
+    Blog.find(filter)
+      .populate({ path: "category", select: "name" })
+      .select("blogTitle slug image category tags status createdAt")
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Blog.countDocuments(filter),
+  ]);
+
+  const meta = buildMeta(total, page, limit);
+  return { items, meta };
 };
 
 const getBlogByIdService = async (id: string) => {

@@ -13,5 +13,16 @@ const forgetPassSchema = new Schema<IForgetPass>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for forget password queries - DO NOT REMOVE
+
+// Email + OTP lookup (most common query - OTP validation)
+forgetPassSchema.index({ email: 1, otp: 1 });
+
+// Expired OTP cleanup (for scheduled cleanup jobs)
+forgetPassSchema.index({ expiresAt: 1 });
+
 export const ForgetPass = model<IForgetPass>("ForgetPass", forgetPassSchema);
 

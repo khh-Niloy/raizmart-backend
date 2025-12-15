@@ -37,4 +37,18 @@ const userSchema = new Schema<IUser>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for user queries - DO NOT REMOVE
+
+// Role-based queries (admin user management)
+userSchema.index({ role: 1, isDeleted: 1, createdAt: -1 });
+
+// Active user queries (excluding deleted users)
+userSchema.index({ isDeleted: 1, createdAt: -1 });
+
+// Authentication provider lookup
+userSchema.index({ "auths.provider": 1, "auths.providerId": 1 });
+
 export const User = model<IUser>("User", userSchema);

@@ -107,5 +107,7 @@ export interface IProduct {
   updatedAt: Date;
   isFreeDelivery?: boolean;
   isTrending?: boolean;
+  isNewArrival?: boolean;
+  isBrandProduct?: boolean;
   isWarrantyAvailable?: boolean;
 }

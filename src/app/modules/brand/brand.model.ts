@@ -13,4 +13,12 @@ const brandSchema = new Schema<IBrand>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for brand queries - DO NOT REMOVE
+
+// General brand listings
+brandSchema.index({ createdAt: -1 });
+
 export const Brand = model<IBrand>("Brand", brandSchema);

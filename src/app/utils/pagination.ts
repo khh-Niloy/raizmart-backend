@@ -13,7 +13,7 @@ export type ParsedPagination = {
   sort: Record<string, 1 | -1>;
 };
 
-const DEFAULT_LIMIT = 12;
+const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
 
 export function parsePagination(query: PaginationQuery): ParsedPagination {

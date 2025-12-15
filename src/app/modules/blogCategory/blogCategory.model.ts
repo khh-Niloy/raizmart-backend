@@ -11,4 +11,12 @@ const blogCategorySchema = new Schema<IBlogCategory>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for blog category queries - DO NOT REMOVE
+
+// General blog category listings
+blogCategorySchema.index({ createdAt: -1 });
+
 export const BlogCategory = model<IBlogCategory>("BlogCategory", blogCategorySchema);

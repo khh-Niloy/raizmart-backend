@@ -16,8 +16,19 @@ const subcategorySchema = new Schema<ISubcategory>(
   }
 );
 
-// Ensure uniqueness of slug within the scope of a category (allow many subcategories per category)
-// subcategorySchema.index({ category: 1}, { unique: true });
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for subcategory queries - DO NOT REMOVE
+
+// Category-based subcategory lookup (most common query)
+subcategorySchema.index({ category: 1, createdAt: -1 });
+
+// Slug lookup (for product service queries)
+subcategorySchema.index({ slug: 1, category: 1 });
+
+// General subcategory listings
+subcategorySchema.index({ createdAt: -1 });
 
 // Keep parent Category.subcategories in sync when a Subcategory is created
 subcategorySchema.post("save", async function (doc) {

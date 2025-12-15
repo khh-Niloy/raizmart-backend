@@ -37,6 +37,9 @@ productRoutes.get("/featured", productController.getFeaturedProducts);
 // GET /api/v1/products/trend - Get trending products (isTrending: true)
 productRoutes.get("/trend", productController.getTrendingProducts);
 
+// GET /api/v1/products/brands - Get brand products (isBrandProduct: true)
+productRoutes.get("/brands", productController.getBrandProducts);
+
 // GET /api/v1/products/stock - Get stock for all products
 productRoutes.get("/stock", productController.getAllProductsStock);
 
@@ -62,6 +65,12 @@ productRoutes.patch("/:id/free-delivery", productController.toggleFreeDelivery);
 
 // PATCH /api/v1/products/:id/trends - Toggle/set trending
 productRoutes.patch("/:id/trends", productController.toggleTrending);
+
+// PATCH /api/v1/products/:id/new-arrival - Toggle/set new arrival
+productRoutes.patch("/:id/new-arrival", productController.toggleNewArrival);
+
+// PATCH /api/v1/products/:id/brand-product - Toggle/set brand product
+productRoutes.patch("/:id/brand-product", productController.toggleBrandProduct);
 
 // DELETE /api/v1/products/:id - Soft delete (set status to inactive)
 productRoutes.delete("/:id", productController.deleteProduct);

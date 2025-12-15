@@ -13,4 +13,12 @@ const othersImageSchema = new Schema<IOthersImage>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for other images queries - DO NOT REMOVE
+
+// Active image listings (most common query - homepage)
+othersImageSchema.index({ status: 1, createdAt: -1 });
+
 export const OthersImage = model<IOthersImage>("OthersImage", othersImageSchema);

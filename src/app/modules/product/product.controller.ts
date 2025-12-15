@@ -51,13 +51,22 @@ const getNewArrivals = async (_req: Request, res: Response) => {
   }
 };
 
-const getProducts = async (_req: Request, res: Response) => {
+const getProducts = async (req: Request, res: Response) => {
   try {
-    const products = await productServices.getProductsService();
+    const data = await productServices.getProductsService({
+      page: req.query.page as string | undefined,
+      limit: req.query.limit as string | undefined,
+      sort: req.query.sort as string | undefined,
+      status: req.query.status as string | undefined,
+    });
+    const responseData = {
+      ...data,
+      items: getConditionalData(data.items) as typeof data.items | null,
+    };
     res.status(200).json({
       success: true,
       message: "Products fetched successfully",
-      data: getConditionalData(products),
+      ...responseData,
     });
   } catch {
     res.status(500).json({ success: false, message: "Internal server error" });
@@ -83,6 +92,19 @@ const getTrendingProducts = async (_req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       message: "Trending products fetched successfully",
+      data: getConditionalData(products),
+    });
+  } catch {
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+const getBrandProducts = async (_req: Request, res: Response) => {
+  try {
+    const products = await productServices.getBrandProductsService();
+    res.status(200).json({
+      success: true,
+      message: "Brand products fetched successfully",
       data: getConditionalData(products),
     });
   } catch {
@@ -186,6 +208,46 @@ const toggleTrending = async (req: Request, res: Response) => {
     res.status(400).json({
       success: false,
       message: error.message || "Failed to toggle trending status",
+    });
+  }
+};
+
+const toggleNewArrival = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isNewArrival } = req.body;
+    
+    const product = await productServices.toggleNewArrivalService(id, isNewArrival);
+    res.status(200).json({
+      success: true,
+      message: `Product ${isNewArrival ? 'added to' : 'removed from'} new arrivals successfully`,
+      data: getConditionalData(product),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to toggle new arrival status",
+    });
+  }
+};
+
+const toggleBrandProduct = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isBrandProduct } = req.body;
+    
+    const product = await productServices.toggleBrandProductService(id, isBrandProduct);
+    res.status(200).json({
+      success: true,
+      message: `Product ${isBrandProduct ? 'added to' : 'removed from'} brand products successfully`,
+      data: getConditionalData(product),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to toggle brand product status",
     });
   }
 };
@@ -301,6 +363,7 @@ export const productController = {
   getNewArrivals,
   getFeaturedProducts,
   getTrendingProducts,
+  getBrandProducts,
   getProductsBySlugs,
   searchProducts,
   getProductBySlug,
@@ -309,6 +372,8 @@ export const productController = {
   toggleFeatured,
   toggleFreeDelivery,
   toggleTrending,
+  toggleNewArrival,
+  toggleBrandProduct,
   getAllProductsStock,
   getProductOrderSummary,
 };

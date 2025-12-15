@@ -17,4 +17,18 @@ const blogSchema = new Schema<IBlog>(
   }
 );
 
+// ============================================
+// PERFORMANCE-OPTIMIZED INDEXES
+// ============================================
+// Critical indexes for blog queries - DO NOT REMOVE
+
+// Category-based blog listings
+blogSchema.index({ category: 1, status: 1, createdAt: -1 });
+
+// Active blog listings (most common query)
+blogSchema.index({ status: 1, createdAt: -1 });
+
+// Tag-based search (if implemented)
+blogSchema.index({ tags: 1 });
+
 export const Blog = model<IBlog>("Blog", blogSchema);
