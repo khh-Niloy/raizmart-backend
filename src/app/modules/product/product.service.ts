@@ -317,7 +317,7 @@ const getFeaturedProductsService = async () => {
       isFeatured: true,
       status: "active" // Only return active products
     })
-      .select("name slug category subCategory brand images price status createdAt")
+      .select("name slug attributes category subCategory brand images price status createdAt")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -456,7 +456,7 @@ const getProductsBySlugsService = async (query: SlugQuery) => {
 
   const [itemsRaw, total] = await Promise.all([
     Product.find(filter)
-      .select("name slug category subCategory subSubCategory brand images price status createdAt")
+      .select("name slug attributes category subCategory subSubCategory brand images price status createdAt")
       .sort(sort)
       .skip(skip)
       .limit(limit)
@@ -994,7 +994,7 @@ const getBrandProductsService = async () => {
       isBrandProduct: true,
       status: "active",
     })
-      .select("name slug category subCategory brand images price status createdAt")
+      .select("name slug attributes category subCategory brand images price status createdAt")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -1357,7 +1357,7 @@ export const productServices = {
         isTrending: true,
         status: "active",
       })
-        .select("name slug category subCategory brand images price status createdAt")
+        .select("name attributes slug category subCategory brand images price status createdAt")
         .sort({ createdAt: -1 })
         .lean();
 
