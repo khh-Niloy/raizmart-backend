@@ -22,10 +22,6 @@ const blogSchema = new Schema<IBlog>(
 // ============================================
 // Critical indexes for blog queries - DO NOT REMOVE
 
-// Slug lookup (already unique, but explicit for query optimization)
-// Note: unique: true on slug field already creates an index
-blogSchema.index({ slug: 1 }, { unique: true });
-
 // Category-based blog listings
 blogSchema.index({ category: 1, status: 1, createdAt: -1 });
 

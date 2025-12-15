@@ -16,8 +16,6 @@ const pathaoTokenSchema = new Schema<IPathaoToken>(
   }
 );
 
-// Ensure only one active token document per provider.
-pathaoTokenSchema.index({ provider: 1 }, { unique: true });
 // Support queries for near-expiry tokens.
 pathaoTokenSchema.index({ expiresAt: 1 });
 

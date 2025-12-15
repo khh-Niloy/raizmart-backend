@@ -176,17 +176,10 @@ productSchema.index({ isTrending: 1, status: 1, createdAt: -1 });
 productSchema.index({ isNewArrival: 1, status: 1, createdAt: -1 });
 productSchema.index({ isBrandProduct: 1, status: 1, createdAt: -1 });
 
-// Variant SKU lookup (critical for order creation - prevents full collection scan)
-productSchema.index({ "variants.sku": 1 });
-
 // Text search index (for product search functionality)
 productSchema.index({ name: "text", searchTags: "text" });
 
-// Slug lookup (already unique, but explicit index for query optimization)
-// Note: unique: true on slug field already creates an index, but we keep this for clarity
-productSchema.index({ slug: 1 }, { unique: true });
-
-// Status + createdAt for general product listings
+// Status + createdAt for general product listings  
 productSchema.index({ status: 1, createdAt: -1 });
 
 export const Product = model<IProduct>("Product", productSchema);

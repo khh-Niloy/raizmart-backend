@@ -42,14 +42,6 @@ const userSchema = new Schema<IUser>(
 // ============================================
 // Critical indexes for user queries - DO NOT REMOVE
 
-// Email lookup (already unique, but explicit for query optimization)
-// Note: unique: true on email field already creates an index
-userSchema.index({ email: 1 }, { unique: true, sparse: true });
-
-// Phone lookup (already unique, but explicit for query optimization)
-// Note: unique: true on phone field already creates an index
-userSchema.index({ phone: 1 }, { unique: true, sparse: true });
-
 // Role-based queries (admin user management)
 userSchema.index({ role: 1, isDeleted: 1, createdAt: -1 });
 

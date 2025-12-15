@@ -41,10 +41,6 @@ orderSearchLogSchema.index({ createdAt: -1 });
 // Actor-based queries (user-specific search history)
 orderSearchLogSchema.index({ actorId: 1, createdAt: -1 });
 
-// Search term analysis (for analytics)
-// Note: searchTerm already has index: true in schema definition, but we keep this for clarity
-orderSearchLogSchema.index({ searchTerm: 1 });
-
 export const OrderSearchLog = model<IOrderSearchLog>("OrderSearchLog", orderSearchLogSchema);
 
 
