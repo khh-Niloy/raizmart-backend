@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-    "lint": "npx eslint ./src",
-    "build": "tsc"
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "lint": "npx eslint ./src"
   },
   "keywords": [],
   "author": "",
@@ -32,7 +32,7 @@
     "@eslint/js": "^9.39.1",
     "@types/pdfkit": "^0.17.3",
     "bcryptjs": "^3.0.2",
-    "cloudinary": "^1.21.0",
+    "cloudinary": "^2.8.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
