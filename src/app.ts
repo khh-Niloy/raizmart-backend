@@ -7,6 +7,7 @@ import passport from "passport";
 import "./app/config/passport";
 import { envVars } from "./app/config/env";
 import expressSession from "express-session";
+import MongoStore from "connect-mongo";
 export const app = express();
 
 app.use(express.json());
@@ -16,6 +17,9 @@ app.use(
     secret: envVars.EXPRESS_SESSION,
     resave: false,
     saveUninitialized: false,
+    store: MongoStore.create({
+      mongoUrl: envVars.MONGO_URI,
+    }),
   })
 );
 app.use(passport.initialize());
@@ -25,11 +29,7 @@ app.use(
   cors({
     origin: [
       "http://localhost:3000",
-      "http://localhost:3001",
-      "http://www.raizmart.com",
-      "https://www.raizmart.com",
-      "https://raizmart.com",
-      "https://www.raizmart.com",
+      "https://raizmart-frontend.vercel.app",
     ],
     credentials: true,
   })
