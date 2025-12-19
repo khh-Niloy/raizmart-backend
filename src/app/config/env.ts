@@ -33,6 +33,9 @@ interface IEnvVars {
   PATHAO_USERNAME: string;
   PATHAO_PASSWORD: string;
   PATHAO_GRANT_TYPE: string;
+  STEADFAST_BASE_URL: string;
+  STEADFAST_API_KEY: string;
+  STEADFAST_SECRET_KEY: string;
 }
 
 const loadEnvVars = (): IEnvVars => {
@@ -68,6 +71,9 @@ const loadEnvVars = (): IEnvVars => {
     "PATHAO_USERNAME",
     "PATHAO_PASSWORD",
     "PATHAO_GRANT_TYPE",
+    "STEADFAST_BASE_URL",
+    "STEADFAST_API_KEY",
+    "STEADFAST_SECRET_KEY",
   ];
   requiredEnvVar.forEach((key) => {
     if (!process.env[key]) {
@@ -106,6 +112,9 @@ const loadEnvVars = (): IEnvVars => {
     PATHAO_USERNAME: process.env.PATHAO_USERNAME as string,
     PATHAO_PASSWORD: process.env.PATHAO_PASSWORD as string,
     PATHAO_GRANT_TYPE: process.env.PATHAO_GRANT_TYPE as string,
+    STEADFAST_BASE_URL: process.env.STEADFAST_BASE_URL as string,
+    STEADFAST_API_KEY: process.env.STEADFAST_API_KEY as string,
+    STEADFAST_SECRET_KEY: process.env.STEADFAST_SECRET_KEY as string,
   };
 };
 

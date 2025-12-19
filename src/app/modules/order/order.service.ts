@@ -11,6 +11,7 @@ import { sendEmail } from "../../utils/sendEmail";
 import { uploadBufferToCloudinary } from "../../config/cloudinary.config";
 import { OrderSearchLog } from "./orderSearchLog.model";
 import { pathaoService } from "../pathao/pathao.service";
+import { steadfastService } from "../steadfast/steadfast.service";
 
 interface CreateOrderInput {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -581,86 +582,7 @@ export const orderService = {
 
     return { items: enrichedOrders };
   },
-  // async getAllOrders(query: {
-  //   page?: number | string;
-  //   limit?: number | string;
-  //   sort?: string;
-  //   status?: string;
-  //   startDate?: string;
-  //   endDate?: string;
-  // }) {
-  //   const { page, limit, skip, sort } = parsePagination(query);
-  //   const filter: any = {};
-
-  //   // Status filter
-  //   if (query.status) filter.status = query.status;
-
-  //   // Date range filter (important feature)
-  //   if (query.startDate || query.endDate) {
-  //     filter.createdAt = {};
-  //     if (query.startDate) {
-  //       const startDate = new Date(query.startDate);
-  //       startDate.setHours(0, 0, 0, 0); // Start of day
-  //       filter.createdAt.$gte = startDate;
-  //     }
-  //     if (query.endDate) {
-  //       const endDate = new Date(query.endDate);
-  //       endDate.setHours(23, 59, 59, 999); // End of day
-  //       filter.createdAt.$lte = endDate;
-  //     }
-  //   }
-
-  //   const [orders, total] = await Promise.all([
-  //     Order.find(filter)
-  //       .populate({
-  //         path: "userId",
-  //         select: "name email phone picture address role createdAt",
-  //         model: "User",
-  //       })
-  //       .sort(sort)
-  //       .skip(skip)
-  //       .limit(limit)
-  //       .lean(),
-  //     Order.countDocuments(filter),
-  //   ]);
-
-  //   // Manually populate product details for each order item
-  //   const productIds = new Set<string>();
-  //   orders.forEach((order: any) => {
-  //     if (order.items && Array.isArray(order.items)) {
-  //       order.items.forEach((item: any) => {
-  //         if (item.productId) {
-  //           productIds.add(String(item.productId));
-  //         }
-  //       });
-  //     }
-  //   });
-
-  //   const products = await Product.find({
-  //     _id: { $in: Array.from(productIds) },
-  //   })
-  //     .select("name slug images")
-  //     .lean();
-
-  //   const productMap = new Map(products.map((p: any) => [String(p._id), p]));
-
-  //   // Enrich orders with product details
-  //   const enrichedOrders = orders.map((order: any) => {
-  //     if (order.items && Array.isArray(order.items)) {
-  //       order.items = order.items.map((item: any) => {
-  //         const product = productMap.get(String(item.productId));
-  //         return {
-  //           ...item,
-  //           productDetails: product || null,
-  //         };
-  //       });
-  //     }
-  //     return order;
-  //   });
-
-  //   const meta = buildMeta(total, page, limit);
-  //   return { items: enrichedOrders, meta };
-  // },
+  
   async getOrderById(id: string) {
     const order = await Order.findById(id).lean();
     if (!order) {
@@ -680,7 +602,17 @@ export const orderService = {
     return order;
   },
   async updateOrderStatus(orderId: string, status: string) {
-    const validStatuses = ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "delivered", "returned"];
+    const validStatuses = [
+      "pending",
+      "approved",
+      "hold",
+      "cancel",
+      "dispatch",
+      "sent_with_pathao",
+      "sent_with_steadfast",
+      "delivered",
+      "returned",
+    ];
     if (!validStatuses.includes(status)) {
       const err: any = new Error(`Invalid status. Must be one of: ${validStatuses.join(", ")}`);
       err.status = 400;
@@ -701,10 +633,11 @@ export const orderService = {
     // Define allowed status transitions
     const allowedTransitions: Record<string, string[]> = {
       pending: ["approved", "hold", "cancel"],
-      approved: ["sent_with_pathao", "hold", "cancel"],
+      approved: ["sent_with_pathao", "sent_with_steadfast", "hold", "cancel"],
       hold: ["approved", "cancel"],
       dispatch: ["delivered", "returned"],
       sent_with_pathao: ["delivered", "returned"],
+      sent_with_steadfast: ["delivered", "returned"],
       delivered: [], // Final state - no transitions allowed (cannot go to returned)
       cancel: [], // Final state - no transitions allowed
       returned: [], // Final state - no transitions allowed
@@ -727,11 +660,14 @@ export const orderService = {
       throw err;
     }
 
-    // If sending to Pathao, always create the order in Pathao
-    let pathaoPayload: any = undefined;
+    // If sending to external courier, create the order in the respective provider
+    let externalPayload: any = undefined;
+
     if (newStatus === "sent_with_pathao") {
-      const pathaoResult = await pathaoService.createOrder(currentOrder as unknown as IOrder);
-      pathaoPayload = {
+      const pathaoResult = await pathaoService.createOrder(
+        currentOrder as unknown as IOrder
+      );
+      externalPayload = {
         pathao: {
           consignmentId: pathaoResult.consignmentId,
           merchantOrderId: pathaoResult.merchantOrderId,
@@ -742,10 +678,28 @@ export const orderService = {
           pushedAt: new Date(),
         },
       };
+    } else if (newStatus === "sent_with_steadfast") {
+      const steadfastResult = await steadfastService.createOrder(
+        currentOrder as unknown as IOrder
+      );
+      externalPayload = {
+        steadfast: {
+          consignmentId: steadfastResult.consignmentId,
+          trackingCode: steadfastResult.trackingCode,
+          invoice: currentOrder.order_slug,
+          codAmount:
+            currentOrder.payment?.method === "COD"
+              ? Number(currentOrder.totals?.grandTotal || 0)
+              : 0,
+          payload: steadfastResult.payload,
+          response: steadfastResult.response,
+          pushedAt: new Date(),
+        },
+      };
     }
 
-    // Update the order status (and Pathao metadata if applicable)
-    const updatePayload = { status: newStatus, ...(pathaoPayload || {}) };
+    // Update the order status (and courier metadata if applicable)
+    const updatePayload = { status: newStatus, ...(externalPayload || {}) };
     const order = await Order.findByIdAndUpdate(
       orderId,
       updatePayload,

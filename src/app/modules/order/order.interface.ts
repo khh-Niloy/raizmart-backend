@@ -9,6 +9,7 @@ export type OrderStatus =
   | "cancel"
   | "dispatch"
   | "sent_with_pathao"
+  | "sent_with_steadfast"
   | "delivered"
   | "returned";
 
@@ -82,6 +83,15 @@ export interface IOrder {
     merchantOrderId?: string;
     orderStatus?: string;
     deliveryFee?: number;
+    payload?: unknown;
+    response?: unknown;
+    pushedAt?: Date;
+  };
+  steadfast?: {
+    consignmentId?: string;
+    trackingCode?: string;
+    invoice?: string;
+    codAmount?: number;
     payload?: unknown;
     response?: unknown;
     pushedAt?: Date;
