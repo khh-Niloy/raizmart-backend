@@ -1,7 +1,9 @@
-import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
+import cloudinaryLib, { UploadApiResponse } from "cloudinary";
 import { envVars } from "./env";
 import stream from "stream";
 import { logger } from "../utils/logger";
+
+const cloudinary = cloudinaryLib.v2;
 
 cloudinary.config({
   cloud_name: envVars.CLOUDINARY_CLOUD_NAME,

@@ -50,9 +50,9 @@ export const createOrderZodSchema = z.object({
 
 export const updateOrderStatusZodSchema = z.object({
   status: z.enum(
-    ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "delivered", "returned"] as [string, ...string[]],
+    ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "sent_with_steadfast", "delivered", "returned"] as [string, ...string[]],
     {
-      message: "Status must be one of: pending, approved, hold, cancel, dispatch, sent_with_pathao, delivered, returned",
+      message: "Status must be one of: pending, approved, hold, cancel, dispatch, sent_with_pathao, sent_with_steadfast, delivered, returned",
     }
   ),
 });
