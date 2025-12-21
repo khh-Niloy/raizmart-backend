@@ -247,14 +247,21 @@ export const createOrderService = async (
   // Update user phone if missing
   if (userId && body.customer.phone) {
     try {
-      const user = await User.findById(userId);
-      if (user && !user.phone) {
-        user.phone = body.customer.phone;
-        await user.save();
+      // Check if this phone is already taken by ANY user first
+      const phoneTaken = await User.findOne({ phone: body.customer.phone }).lean();
+      
+      if (!phoneTaken) {
+        const user = await User.findById(userId);
+        if (user && !user.phone) {
+          user.phone = body.customer.phone;
+          await user.save();
+        }
       }
     } catch (err) {
-      // Ignore errors (e.g. phone already exists for another user) to not block order flow
-      console.error("Failed to update user phone profile:", err);
+      // Ignore errors to not block order flow, but avoid log clutter if it's just a duplicate
+      if ((err as any).code !== 11000) {
+        console.error("Failed to update user phone profile:", err);
+      }
     }
   }
 
