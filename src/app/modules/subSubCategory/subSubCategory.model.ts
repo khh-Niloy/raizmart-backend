@@ -9,6 +9,7 @@ const subSubCategorySchema = new Schema<ISubSubCategory>(
     subcategory: { type: Schema.Types.ObjectId, ref: "Subcategory", required: true },
     isActive: { type: Boolean, default: true },
     image: { type: String, required: false },
+    isFeatured: { type: Boolean, default: false },
   },
   {
     timestamps: true,

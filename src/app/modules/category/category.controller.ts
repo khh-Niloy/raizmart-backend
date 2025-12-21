@@ -68,11 +68,40 @@ const deleteCategory = async (req: Request, res: Response) => {
   }
 };
 
+const toggleFeatured = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { isFeatured } = req.body;
+    
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (isFeatured === undefined || isFeatured === null) {
+      return res.status(400).json({
+        success: false,
+        message: "isFeatured is required",
+      });
+    }
+
+    const category = await categoryServices.toggleFeaturedService(id, isFeatured);
+    res.status(200).json({
+      success: true,
+      message: `Category ${isFeatured ? 'added to' : 'removed from'} featured successfully`,
+      data: getConditionalData(category),
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to toggle featured status",
+    });
+  }
+};
+
 export const categoryController = {
   createCategory,
   getCategories,
   updateCategory,
   deleteCategory,
+  toggleFeatured,
 };
 
 

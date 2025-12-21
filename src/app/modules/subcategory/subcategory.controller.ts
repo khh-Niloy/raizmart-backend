@@ -76,6 +76,33 @@ export const subcategoryController = {
   getSubcategories,
   updateSubcategory,
   deleteSubcategory,
+  toggleFeatured: async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { isFeatured } = req.body;
+      
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if (isFeatured === undefined || isFeatured === null) {
+        return res.status(400).json({
+          success: false,
+          message: "isFeatured is required",
+        });
+      }
+  
+      const subcategory = await subcategoryServices.toggleFeaturedService(id, isFeatured);
+      res.status(200).json({
+        success: true,
+        message: `Subcategory ${isFeatured ? 'added to' : 'removed from'} featured successfully`,
+        data: getConditionalData(subcategory),
+      });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || "Failed to toggle featured status",
+      });
+    }
+  },
 };
 
 
