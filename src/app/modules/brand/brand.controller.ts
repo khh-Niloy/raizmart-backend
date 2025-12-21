@@ -61,17 +61,14 @@ const updateBrand = async (req: Request, res: Response) => {
 
 const getAllBrands = async (req: Request, res: Response) => {
   try {
-    const data = await brandServices.getAllBrandsService({
-      page: req.query.page as string | undefined,
-      limit: req.query.limit as string | undefined,
-      sort: req.query.sort as string | undefined,
+    const data = await brandServices.getAllBrandsService();
+    res.status(200).json({
+      success: true,
+      message: "Brands fetched successfully",
+      data: getConditionalData(data.items),
     });
-    const responseData = {
-      ...data,
-      items: getConditionalData(data.items) as typeof data.items | null,
-    };
-    res.status(200).json({ success: true, message: "Brands fetched successfully", ...responseData });
-  } catch {
+  } catch (error) {
+    logger.log("error", error);
     res.status(500).json({ success: false, message: "Failed to fetch brands" });
   }
 };
