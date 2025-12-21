@@ -10,3 +10,4 @@ subSubCategoryRoutes.post("/", multerUpload.single('image'), zodValidation(creat
 subSubCategoryRoutes.get("/", subSubCategoryController.getSubSubCategories);
 subSubCategoryRoutes.patch("/:id", multerUpload.single('image'), zodValidation(updateSubSubCategoryZodSchema), subSubCategoryController.updateSubSubCategory);
 subSubCategoryRoutes.delete("/:id", subSubCategoryController.deleteSubSubCategory);
+subSubCategoryRoutes.patch("/:id/featured", subSubCategoryController.toggleFeatured);

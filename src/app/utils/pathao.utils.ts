@@ -59,15 +59,17 @@ export const buildPathaoOrderPayload = (order: IOrder) => {
 
   return {
     store_id: storeId,
-    merchant_order_id: String(order._id || order.order_slug),
+    merchant_order_id: String(order.order_slug),
     recipient_name: order.customer?.fullName || "Customer",
     recipient_phone: order.customer?.phone || "",
     recipient_address: buildRecipientAddress(order) || order.customer?.address || "N/A",
     delivery_type: 48, // normal delivery
     item_type: 2, // parcel
     item_quantity: sumItemQuantity(order),
-    item_weight: 1, // default to 1 kg if product weight is unknown
+    item_weight: 0.5, // minimum as per doc
     amount_to_collect: amountToCollect,
+    special_instruction: order.notes || "",
+    item_description: `Order ${order.order_slug}`,
   };
 };
 

@@ -34,7 +34,7 @@ const orderSchema = new Schema<IOrder>(
     userId: { type: Schema.Types.ObjectId, ref: "User" },
     status: {
       type: String,
-    enum: ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "sent_with_steadfast", "delivered", "returned"],
+    enum: ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "sent_with_steadfast", "delivered", "return_pending", "returned"],
       default: "pending",
     },
     currency: { type: String, default: "BDT" },

@@ -80,4 +80,15 @@ export const subSubCategoryServices = {
   getSubSubCategoriesService,
   updateSubSubCategoryService,
   deleteSubSubCategoryService,
+  toggleFeaturedService: async (id: string, isFeatured: boolean) => {
+    const subSubCategory = await SubSubCategory.findByIdAndUpdate(
+      id,
+      { isFeatured },
+      { new: true, runValidators: true }
+    );
+    if (!subSubCategory) {
+      throw new Error("Sub-sub-category not found");
+    }
+    return subSubCategory;
+  },
 };

@@ -244,6 +244,27 @@ export const createOrderService = async (
 
   const created = await Order.create(orderDoc);
 
+  // Update user phone if missing
+  if (userId && body.customer.phone) {
+    try {
+      // Check if this phone is already taken by ANY user first
+      const phoneTaken = await User.findOne({ phone: body.customer.phone }).lean();
+      
+      if (!phoneTaken) {
+        const user = await User.findById(userId);
+        if (user && !user.phone) {
+          user.phone = body.customer.phone;
+          await user.save();
+        }
+      }
+    } catch (err) {
+      // Ignore errors to not block order flow, but avoid log clutter if it's just a duplicate
+      if ((err as any).code !== 11000) {
+        console.error("Failed to update user phone profile:", err);
+      }
+    }
+  }
+
   try {
     for (const item of items) {
       const productId = new Types.ObjectId(String(item.productId));
@@ -607,14 +628,16 @@ export const orderService = {
       "approved",
       "hold",
       "cancel",
-      "dispatch",
       "sent_with_pathao",
       "sent_with_steadfast",
       "delivered",
+      "return_pending",
       "returned",
     ];
     if (!validStatuses.includes(status)) {
-      const err: any = new Error(`Invalid status. Must be one of: ${validStatuses.join(", ")}`);
+      const err: any = new Error(
+        `Invalid status. Must be one of: ${validStatuses.join(", ")}`
+      );
       err.status = 400;
       throw err;
     }
@@ -635,12 +658,12 @@ export const orderService = {
       pending: ["approved", "hold", "cancel"],
       approved: ["sent_with_pathao", "sent_with_steadfast", "hold", "cancel"],
       hold: ["approved", "cancel"],
-      dispatch: ["delivered", "returned"],
-      sent_with_pathao: ["delivered", "returned"],
-      sent_with_steadfast: ["delivered", "returned"],
-      delivered: [], // Final state - no transitions allowed (cannot go to returned)
-      cancel: [], // Final state - no transitions allowed
-      returned: [], // Final state - no transitions allowed
+      sent_with_pathao: ["delivered", "return_pending"],
+      sent_with_steadfast: ["delivered", "return_pending"],
+      delivered: [], // Final state
+      cancel: [], // Final state
+      return_pending: ["returned", "delivered"],
+      returned: [], // Final state
     };
 
     // Check if transition is allowed
@@ -707,6 +730,133 @@ export const orderService = {
     ).lean();
 
     return order;
+  },
+
+  async bulkUpdateOrderStatus(orderIds: string[], status: string) {
+    const results = [];
+    const errors = [];
+
+    // Special handling for Steadfast bulk creation
+    if (status === "sent_with_steadfast") {
+      try {
+        const orders = await Order.find({ _id: { $in: orderIds } });
+
+        if (orders.length > 0) {
+          const bulkRes = await steadfastService.createBulkOrders(
+            orders as unknown as IOrder[]
+          );
+
+          for (const resItem of bulkRes.results) {
+            const matchedOrder = orders.find(
+              (o) => o.order_slug === resItem.invoice
+            );
+            if (matchedOrder) {
+              if (resItem.status === "success") {
+                try {
+                  const updated = await Order.findByIdAndUpdate(
+                    matchedOrder._id,
+                    {
+                      status: "sent_with_steadfast",
+                      steadfast: {
+                        consignmentId: String(resItem.consignment_id),
+                        trackingCode: resItem.tracking_code,
+                        invoice: resItem.invoice,
+                        codAmount: Number(resItem.cod_amount || 0),
+                        pushedAt: new Date(),
+                        response: resItem,
+                      },
+                    },
+                    { new: true }
+                  ).lean();
+                  results.push(updated);
+                } catch (e: any) {
+                  errors.push({
+                    orderId: matchedOrder._id.toString(),
+                    message: `Internal update failed: ${e.message}`,
+                  });
+                }
+              } else {
+                errors.push({
+                  orderId: matchedOrder._id.toString(),
+                  message: resItem.message || "Steadfast submission failed",
+                });
+              }
+            }
+          }
+        }
+      } catch (error: any) {
+        // Fallback or overall failure
+        const err: any = new Error(
+          `Bulk Steadfast creation failed: ${error.message}`
+        );
+        err.status = 400;
+        throw err;
+      }
+    } else if (status === "sent_with_pathao") {
+      try {
+        const orders = await Order.find({ _id: { $in: orderIds } });
+
+        if (orders.length > 0) {
+          const bulkRes = await pathaoService.createBulkOrders(
+            orders as unknown as IOrder[]
+          );
+
+          if (bulkRes.success) {
+            for (const o of orders) {
+              try {
+                const updated = await Order.findByIdAndUpdate(
+                  o._id,
+                  {
+                    status: "sent_with_pathao",
+                    pathao: {
+                      pushedAt: new Date(),
+                      response: bulkRes.response,
+                    },
+                  },
+                  { new: true }
+                ).lean();
+                results.push(updated);
+              } catch (e: any) {
+                errors.push({
+                  orderId: o._id.toString(),
+                  message: `Status update failed locally: ${e.message}`,
+                });
+              }
+            }
+          }
+        }
+      } catch (error: any) {
+        const err: any = new Error(
+          `Bulk Pathao creation failed: ${error.message}`
+        );
+        err.status = 400;
+        throw err;
+      }
+    } else {
+      // Standard loop for other statuses
+      for (const orderId of orderIds) {
+        try {
+          const updatedOrder = await this.updateOrderStatus(orderId, status);
+          results.push(updatedOrder);
+        } catch (error: any) {
+          errors.push({ orderId, message: error.message });
+        }
+      }
+    }
+
+    if (errors.length > 0 && results.length === 0) {
+      const err: any = new Error(`Bulk update failed: ${errors[0].message}`);
+      err.status = 400;
+      err.errors = errors;
+      throw err;
+    }
+
+    return {
+      successCount: results.length,
+      errorCount: errors.length,
+      errors: errors.length > 0 ? errors : undefined,
+      items: results,
+    };
   },
   async getUsersOrderSummary(params?: {
     top?: number;

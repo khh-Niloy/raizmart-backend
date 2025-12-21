@@ -5,6 +5,7 @@ export interface ICategory {
   name: string;
   slug: string;
   image?: string;
+  isFeatured?: boolean;
   subcategories?: Types.ObjectId[];
 }
 

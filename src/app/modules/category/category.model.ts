@@ -6,6 +6,7 @@ const categorySchema = new Schema<ICategory>(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true },
     image: { type: String, required: false },
+    isFeatured: { type: Boolean, default: false },
     subcategories: [{ type: Schema.Types.ObjectId, ref: "Subcategory" }],
   },
   {

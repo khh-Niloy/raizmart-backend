@@ -20,3 +20,4 @@ categoryRoutes.patch(
   categoryController.updateCategory
 );
 categoryRoutes.delete("/:id", categoryController.deleteCategory);
+categoryRoutes.patch("/:id/featured", categoryController.toggleFeatured);

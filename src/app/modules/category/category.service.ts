@@ -98,9 +98,22 @@ const deleteCategoryService = async (id: string) => {
   return category;
 };
 
+const toggleFeaturedService = async (id: string, isFeatured: boolean) => {
+  const category = await Category.findByIdAndUpdate(
+    id,
+    { isFeatured },
+    { new: true, runValidators: true }
+  );
+  if (!category) {
+    throw new Error("Category not found");
+  }
+  return category;
+};
+
 export const categoryServices = {
   createCategoryService,
   getCategoriesService,
   updateCategoryService,
   deleteCategoryService,
+  toggleFeaturedService,
 };
