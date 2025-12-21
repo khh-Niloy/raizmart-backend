@@ -14,7 +14,7 @@ export const createOrderZodSchema = z.object({
         const trimmed = val.trim();
         return trimmed === "" ? undefined : trimmed;
       }, z.string().email("valid email required").optional().nullable()),
-    phone: z.string().optional().nullable(),
+    phone: z.string().min(1, "phone number is required"),
     division: z.string().optional(),
     district: z.string().optional(),
     thana: z.string().optional(),
@@ -50,9 +50,9 @@ export const createOrderZodSchema = z.object({
 
 export const updateOrderStatusZodSchema = z.object({
   status: z.enum(
-    ["pending", "approved", "hold", "cancel", "dispatch", "sent_with_pathao", "sent_with_steadfast", "delivered", "returned"] as [string, ...string[]],
+    ["pending", "approved", "hold", "cancel", "sent_with_pathao", "sent_with_steadfast", "delivered", "return_pending", "returned"] as [string, ...string[]],
     {
-      message: "Status must be one of: pending, approved, hold, cancel, dispatch, sent_with_pathao, sent_with_steadfast, delivered, returned",
+      message: "Status must be one of: pending, approved, hold, cancel, sent_with_pathao, sent_with_steadfast, delivered, return_pending, returned",
     }
   ),
 });

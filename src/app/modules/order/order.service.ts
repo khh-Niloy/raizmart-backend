@@ -244,6 +244,20 @@ export const createOrderService = async (
 
   const created = await Order.create(orderDoc);
 
+  // Update user phone if missing
+  if (userId && body.customer.phone) {
+    try {
+      const user = await User.findById(userId);
+      if (user && !user.phone) {
+        user.phone = body.customer.phone;
+        await user.save();
+      }
+    } catch (err) {
+      // Ignore errors (e.g. phone already exists for another user) to not block order flow
+      console.error("Failed to update user phone profile:", err);
+    }
+  }
+
   try {
     for (const item of items) {
       const productId = new Types.ObjectId(String(item.productId));
@@ -607,14 +621,16 @@ export const orderService = {
       "approved",
       "hold",
       "cancel",
-      "dispatch",
       "sent_with_pathao",
       "sent_with_steadfast",
       "delivered",
+      "return_pending",
       "returned",
     ];
     if (!validStatuses.includes(status)) {
-      const err: any = new Error(`Invalid status. Must be one of: ${validStatuses.join(", ")}`);
+      const err: any = new Error(
+        `Invalid status. Must be one of: ${validStatuses.join(", ")}`
+      );
       err.status = 400;
       throw err;
     }
@@ -635,12 +651,12 @@ export const orderService = {
       pending: ["approved", "hold", "cancel"],
       approved: ["sent_with_pathao", "sent_with_steadfast", "hold", "cancel"],
       hold: ["approved", "cancel"],
-      dispatch: ["delivered", "returned"],
-      sent_with_pathao: ["delivered", "returned"],
-      sent_with_steadfast: ["delivered", "returned"],
-      delivered: [], // Final state - no transitions allowed (cannot go to returned)
-      cancel: [], // Final state - no transitions allowed
-      returned: [], // Final state - no transitions allowed
+      sent_with_pathao: ["delivered", "return_pending"],
+      sent_with_steadfast: ["delivered", "return_pending"],
+      delivered: [], // Final state
+      cancel: [], // Final state
+      return_pending: ["returned", "delivered"],
+      returned: [], // Final state
     };
 
     // Check if transition is allowed

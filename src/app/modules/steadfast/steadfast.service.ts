@@ -67,30 +67,32 @@ export const steadfastService = {
 
     const json = (await res.json().catch(() => ({}))) as SteadfastOrderResponse;
 
-    if (!res.ok) {
+    if (!res.ok || (json.status && Number(json.status) !== 200)) {
       const message = extractSteadfastError(
         json,
-        `Steadfast order failed with status ${res.status}`
+        `Steadfast order failed with status ${json.status || res.status}`
       );
       // eslint-disable-next-line no-console
       console.error("[Steadfast] order create failed", {
-        status: res.status,
+        status: json.status || res.status,
         message,
         response: json,
         payload,
       });
       const err: any = new Error(message);
-      err.status = res.status;
+      err.status = json.status || res.status;
       err.response = json;
       err.payload = payload;
       throw err;
     }
 
     const consignmentId =
+      (json as any).consignment?.consignment_id ||
       (json as any).consignment_id ||
       (json as any).consignmentId ||
       (json as any).data?.consignment_id;
     const trackingCode =
+      (json as any).consignment?.tracking_code ||
       (json as any).tracking_code ||
       (json as any).trackingCode ||
       (json as any).data?.tracking_code;
