@@ -23,14 +23,7 @@ app.use(passport.session());
 
 app.use(
   cors({
-    origin: [
-      "http://localhost:3000",
-      "http://localhost:3001",
-      "http://www.raizmart.com",
-      "https://www.raizmart.com",
-      "https://raizmart.com",
-      "https://www.raizmart.com",
-    ],
+    origin: ["https://www.raizmart.com", "http://localhost:3000"],
     credentials: true,
   })
 );
