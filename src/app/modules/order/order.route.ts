@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { orderController } from "./order.controller";
 import { zodValidation } from "../../middleware/zodValidate";
-import { createOrderZodSchema, updateOrderStatusZodSchema } from "./order.validation";
+import {
+  bulkUpdateOrderStatusZodSchema,
+  createOrderZodSchema,
+  updateOrderStatusZodSchema,
+} from "./order.validation";
 import { roleBasedProtection } from "../../middleware/roleBasedProtection";
 import { Role } from "../user/user.interface";
 
@@ -33,6 +37,15 @@ orderRoutes.get(
   "/slug/:slug",
   roleBasedProtection(...Object.values(Role)),
   orderController.getOrderBySlug
+);
+
+// Admin: Bulk update order status
+orderRoutes.patch(
+  "/bulk-update-status",
+  roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  zodValidation(bulkUpdateOrderStatusZodSchema as any),
+  orderController.bulkUpdateOrderStatus
 );
 
 // Admin: Update order status (must be before /:id route)

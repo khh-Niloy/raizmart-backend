@@ -28,6 +28,7 @@ const buildSteadfastOrderPayload = (order: IOrder) => {
     recipient_address:
       buildRecipientAddress(order) || order.customer?.address || "N/A",
     cod_amount: codAmount,
+    note: order.notes || "",
   };
 };
 
@@ -110,6 +111,37 @@ export const steadfastService = {
       response: json,
       consignmentId,
       trackingCode,
+    };
+  },
+
+  async createBulkOrders(orders: IOrder[]) {
+    if (!STEADFAST_BASE_URL) {
+      throw new Error("STEADFAST_BASE_URL is not configured");
+    }
+
+    const url = `${STEADFAST_BASE_URL.replace(/\/+$/, "")}/create_order/bulk-order`;
+
+    const items = orders.map((o) => buildSteadfastOrderPayload(o));
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Api-Key": envVars.STEADFAST_API_KEY,
+        "Secret-Key": envVars.STEADFAST_SECRET_KEY,
+      },
+      // Steadfast expects the 'data' field to be a JSON string of the array
+      body: JSON.stringify({ data: JSON.stringify(items) }),
+    });
+
+    const json = await res.json().catch(() => ([]));
+    // The API might return the array directly or wrapped in a 'data' property
+    const results = Array.isArray(json) ? json : (json as any).data || [];
+
+    return {
+      payload: items,
+      response: json,
+      results,
     };
   },
 };

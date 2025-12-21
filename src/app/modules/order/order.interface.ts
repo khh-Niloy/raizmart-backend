@@ -11,6 +11,7 @@ export type OrderStatus =
   | "sent_with_pathao"
   | "sent_with_steadfast"
   | "delivered"
+  | "return_pending"
   | "returned";
 
 export interface OrderCustomer {

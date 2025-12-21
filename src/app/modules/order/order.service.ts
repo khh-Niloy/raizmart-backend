@@ -724,6 +724,133 @@ export const orderService = {
 
     return order;
   },
+
+  async bulkUpdateOrderStatus(orderIds: string[], status: string) {
+    const results = [];
+    const errors = [];
+
+    // Special handling for Steadfast bulk creation
+    if (status === "sent_with_steadfast") {
+      try {
+        const orders = await Order.find({ _id: { $in: orderIds } });
+
+        if (orders.length > 0) {
+          const bulkRes = await steadfastService.createBulkOrders(
+            orders as unknown as IOrder[]
+          );
+
+          for (const resItem of bulkRes.results) {
+            const matchedOrder = orders.find(
+              (o) => o.order_slug === resItem.invoice
+            );
+            if (matchedOrder) {
+              if (resItem.status === "success") {
+                try {
+                  const updated = await Order.findByIdAndUpdate(
+                    matchedOrder._id,
+                    {
+                      status: "sent_with_steadfast",
+                      steadfast: {
+                        consignmentId: String(resItem.consignment_id),
+                        trackingCode: resItem.tracking_code,
+                        invoice: resItem.invoice,
+                        codAmount: Number(resItem.cod_amount || 0),
+                        pushedAt: new Date(),
+                        response: resItem,
+                      },
+                    },
+                    { new: true }
+                  ).lean();
+                  results.push(updated);
+                } catch (e: any) {
+                  errors.push({
+                    orderId: matchedOrder._id.toString(),
+                    message: `Internal update failed: ${e.message}`,
+                  });
+                }
+              } else {
+                errors.push({
+                  orderId: matchedOrder._id.toString(),
+                  message: resItem.message || "Steadfast submission failed",
+                });
+              }
+            }
+          }
+        }
+      } catch (error: any) {
+        // Fallback or overall failure
+        const err: any = new Error(
+          `Bulk Steadfast creation failed: ${error.message}`
+        );
+        err.status = 400;
+        throw err;
+      }
+    } else if (status === "sent_with_pathao") {
+      try {
+        const orders = await Order.find({ _id: { $in: orderIds } });
+
+        if (orders.length > 0) {
+          const bulkRes = await pathaoService.createBulkOrders(
+            orders as unknown as IOrder[]
+          );
+
+          if (bulkRes.success) {
+            for (const o of orders) {
+              try {
+                const updated = await Order.findByIdAndUpdate(
+                  o._id,
+                  {
+                    status: "sent_with_pathao",
+                    pathao: {
+                      pushedAt: new Date(),
+                      response: bulkRes.response,
+                    },
+                  },
+                  { new: true }
+                ).lean();
+                results.push(updated);
+              } catch (e: any) {
+                errors.push({
+                  orderId: o._id.toString(),
+                  message: `Status update failed locally: ${e.message}`,
+                });
+              }
+            }
+          }
+        }
+      } catch (error: any) {
+        const err: any = new Error(
+          `Bulk Pathao creation failed: ${error.message}`
+        );
+        err.status = 400;
+        throw err;
+      }
+    } else {
+      // Standard loop for other statuses
+      for (const orderId of orderIds) {
+        try {
+          const updatedOrder = await this.updateOrderStatus(orderId, status);
+          results.push(updatedOrder);
+        } catch (error: any) {
+          errors.push({ orderId, message: error.message });
+        }
+      }
+    }
+
+    if (errors.length > 0 && results.length === 0) {
+      const err: any = new Error(`Bulk update failed: ${errors[0].message}`);
+      err.status = 400;
+      err.errors = errors;
+      throw err;
+    }
+
+    return {
+      successCount: results.length,
+      errorCount: errors.length,
+      errors: errors.length > 0 ? errors : undefined,
+      items: results,
+    };
+  },
   async getUsersOrderSummary(params?: {
     top?: number;
     period?: "day" | "week" | "month";

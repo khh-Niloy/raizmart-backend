@@ -57,4 +57,12 @@ export const updateOrderStatusZodSchema = z.object({
   ),
 });
 
-
+export const bulkUpdateOrderStatusZodSchema = z.object({
+  orderIds: z.array(z.string()).min(1, "At least one order ID is required"),
+  status: z.enum(
+    ["pending", "approved", "hold", "cancel", "sent_with_pathao", "sent_with_steadfast", "delivered", "return_pending", "returned"] as [string, ...string[]],
+    {
+      message: "Status must be one of: pending, approved, hold, cancel, sent_with_pathao, sent_with_steadfast, delivered, return_pending, returned",
+    }
+  ),
+});
