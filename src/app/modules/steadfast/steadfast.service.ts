@@ -21,14 +21,20 @@ const buildSteadfastOrderPayload = (order: IOrder) => {
       ? Math.round(Number(order.totals?.grandTotal || 0))
       : 0;
 
+  // Steadfast requires exactly 11 digits for phone numbers
+  const rawPhone = (order.customer?.phone || "").replace(/[^0-9]/g, "");
+  const normalizedPhone = rawPhone.length > 11 ? rawPhone.slice(-11) : rawPhone;
+
   return {
     invoice: order.order_slug,
     recipient_name: order.customer?.fullName || "Customer",
-    recipient_phone: order.customer?.phone || "",
+    recipient_phone: normalizedPhone,
     recipient_address:
       buildRecipientAddress(order) || order.customer?.address || "N/A",
     cod_amount: codAmount,
     note: order.notes || "",
+    recipient_email: order.customer?.email || "",
+    item_description: `Order ${order.order_slug}`, // Added from latest doc
   };
 };
 
