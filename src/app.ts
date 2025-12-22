@@ -27,10 +27,7 @@ app.use(passport.session());
 
 app.use(
   cors({
-    origin: [
-      "http://localhost:3000",
-      "https://raizmart-frontend.vercel.app",
-    ],
+    origin: ["https://www.raizmart.com", "http://localhost:3000"],
     credentials: true,
   })
 );

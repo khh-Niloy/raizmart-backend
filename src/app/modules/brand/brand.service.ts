@@ -99,21 +99,13 @@ const updateBrandService = async (id: string, payload: Partial<IBrand>) => {
   return brand;
 };
 
-const getAllBrandsService = async (query?: { page?: number | string; limit?: number | string; sort?: string }) => {
-  const { page, limit, skip, sort } = parsePagination(query || {});
-  
-  const [items, total] = await Promise.all([
-    Brand.find()
-      .select("name slug image createdAt")
-      .sort(sort)
-      .skip(skip)
-      .limit(limit)
-      .lean(),
-    Brand.countDocuments(),
-  ]);
+const getAllBrandsService = async () => {
+  const items = await Brand.find()
+    .select("name slug image createdAt")
+    .sort({ createdAt: -1 })
+    .lean();
 
-  const meta = buildMeta(total, page, limit);
-  return { items, meta };
+  return { items };
 };
 
 const deleteBrandService = async (id: string) => {

@@ -1,5 +1,9 @@
 import { Request, Response } from "express";
-import { createOrderZodSchema, updateOrderStatusZodSchema } from "./order.validation";
+import {
+  bulkUpdateOrderStatusZodSchema,
+  createOrderZodSchema,
+  updateOrderStatusZodSchema,
+} from "./order.validation";
 import { orderService } from "./order.service";
 import { logger } from "../../utils/logger";
 import { getConditionalData } from "../../utils/responseHelper";
@@ -197,6 +201,27 @@ const updateOrderStatus = async (req: Request, res: Response) => {
   }
 };
 
+const bulkUpdateOrderStatus = async (req: Request, res: Response) => {
+  try {
+    const { orderIds, status } = await bulkUpdateOrderStatusZodSchema.parseAsync(req.body);
+    const result = await orderService.bulkUpdateOrderStatus(orderIds, status);
+    res.status(200).json({
+      success: true,
+      message: `${result.successCount} orders updated successfully`,
+      data: result,
+    });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (error: any) {
+    const status = error.status || 400;
+    const message = error?.issues?.[0]?.message || error?.message || "Failed to bulk update order status";
+    res.status(status).json({
+      success: false,
+      message,
+      errors: error.errors,
+    });
+  }
+};
+
 const downloadOrdersPDF = async (req: Request, res: Response) => {
   try {
     const startDate = req.query.startDate as string | undefined;
@@ -252,6 +277,7 @@ export const orderController = {
   getOrderBySlug,
   searchOrdersByUser,
   updateOrderStatus,
+  bulkUpdateOrderStatus,
 };
 
 

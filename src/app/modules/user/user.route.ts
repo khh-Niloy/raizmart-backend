@@ -19,6 +19,13 @@ userRoutes.get(
   userController.getUser
 );
 
+userRoutes.patch(
+  "/me",
+  roleBasedProtection(Role.MASTER_ADMIN, Role.ADMIN, Role.USER),
+  zodValidation(updateUserZodSchema),
+  userController.updateUser
+);
+
 // Admin: Get users order summary (only delivered orders)
 userRoutes.get(
   "/order-summary",

@@ -31,6 +31,7 @@ type PathaoOrderResponse = {
 // Docs-specified endpoints
 const TOKEN_ENDPOINT = `${envVars.PATHAO_BASE_URL}/aladdin/api/v1/issue-token`;
 const ORDER_ENDPOINT = `${envVars.PATHAO_BASE_URL}/aladdin/api/v1/orders`;
+const ORDER_BULK_ENDPOINT = `${envVars.PATHAO_BASE_URL}/aladdin/api/v1/orders/bulk`;
 
 const TOKEN_BUFFER_SECONDS = 60;
 let refreshPromise: Promise<string> | null = null;
@@ -169,6 +170,40 @@ export const pathaoService = {
       merchantOrderId,
       orderStatus,
       deliveryFee,
+    };
+  },
+
+  async createBulkOrders(orders: IOrder[]) {
+    const payload = {
+      orders: orders.map((o) => buildPathaoOrderPayload(o)),
+    };
+    let token = await ensureAccessToken();
+
+    let { res, json } = await makePathaoRequest(ORDER_BULK_ENDPOINT, payload, {
+      Authorization: `Bearer ${token}`,
+    });
+
+    // Retry once on unauthorized to refresh token
+    if (res.status === 401 || res.status === 403) {
+      token = await refreshAccessToken();
+      ({ res, json } = await makePathaoRequest(ORDER_BULK_ENDPOINT, payload, {
+        Authorization: `Bearer ${token}`,
+      }));
+    }
+
+    if (!res.ok) {
+      const message = extractPathaoError(json, `Pathao bulk order failed with status ${res.status}`);
+      const err: any = new Error(message);
+      err.status = res.status;
+      err.response = json;
+      err.payload = payload;
+      throw err;
+    }
+
+    return {
+      message: json?.message,
+      success: json?.type === "success" || res.status === 202,
+      response: json,
     };
   },
 };

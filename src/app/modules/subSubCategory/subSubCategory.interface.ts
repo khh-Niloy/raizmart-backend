@@ -7,4 +7,5 @@ export interface ISubSubCategory {
   subcategory: Types.ObjectId; // parent subcategory
   isActive?: boolean;
   image?: string;
+  isFeatured?: boolean;
 }

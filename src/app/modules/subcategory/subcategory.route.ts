@@ -23,3 +23,4 @@ subcategoryRoutes.patch(
   subcategoryController.updateSubcategory
 );
 subcategoryRoutes.delete("/:id", subcategoryController.deleteSubcategory);
+subcategoryRoutes.patch("/:id/featured", subcategoryController.toggleFeatured);

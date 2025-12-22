@@ -24,7 +24,7 @@ const userSchema = new Schema<IUser>(
     email: { type: String, unique: true, lowercase: true },
     password: { type: String },
     role: { type: String, enum: Object.values(Role), default: Role.USER },
-    phone: { type: String, unique: true },
+    phone: { type: String, unique: true, sparse: true },
     picture: { type: String },
     address: { type: String },
     isDeleted: { type: Boolean, default: false },
